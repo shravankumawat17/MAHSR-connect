@@ -226,6 +226,14 @@ export default function Onboard({ id, navigate }: { id: string; navigate: (to: s
       ? 0.28
       : undefined;
 
+  const ob = trip?.onboardProgress;
+  const speedKmh = ob?.speedKmh ?? (trip?.status === 'arrived' ? 0 : 300);
+  const maxSpeedKmh = ob?.maxSpeedKmh ?? 320;
+  const corridorLengthKm = ob?.corridorLengthKm ?? 508;
+  const distanceTravelledKm = ob?.distanceTravelledKm ?? 0;
+  const distanceRemainingKm = ob?.distanceRemainingKm ?? Math.max(0, corridorLengthKm - distanceTravelledKm);
+  const stationTimeline = ob?.stationTimeline || [];
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
       <section className="card" aria-label="Onboard journey status">
@@ -300,8 +308,29 @@ export default function Onboard({ id, navigate }: { id: string; navigate: (to: s
           )}
 
           <div className="grid" style={{ margin: 0 }}>
-            {/* Left column: Next stop, ETA, Onward connection, Controls */}
+            {/* Left column: Speed, Distance, Next stop, ETA, Onward connection, Controls */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: 14, minWidth: 0 }}>
+              {/* Speed & Distance Telemetry */}
+              <div className="breakdown telemetry-card" style={{ marginBottom: 0 }}>
+                <div className="speed-display">
+                  <span className="value tabular">{Math.round(speedKmh)}</span>
+                  <span className="unit">km/h</span>
+                  <span className="max tabular">MAX {maxSpeedKmh}</span>
+                </div>
+                <div className="distance-display">
+                  <div className="distance-meta tabular">
+                    <strong>{distanceRemainingKm} km remaining</strong>
+                    <span>of {corridorLengthKm} km corridor</span>
+                  </div>
+                  <progress
+                    className="progress-bar"
+                    value={distanceTravelledKm}
+                    max={corridorLengthKm}
+                    aria-label={`${distanceTravelledKm} of ${corridorLengthKm} km travelled`}
+                  />
+                </div>
+              </div>
+
               <div className="breakdown" style={{ marginBottom: 0 }}>
                 <div className="eyebrow">Expected at {nextStopName}</div>
                 <div
@@ -403,17 +432,44 @@ export default function Onboard({ id, navigate }: { id: string; navigate: (to: s
               </div>
             </div>
 
-            {/* Right column: Animated RouteMap */}
-            <div className="breakdown" style={{ marginBottom: 0 }}>
-              <div className="eyebrow">Live corridor position</div>
-              <RouteMap
-                legs={routeLegsForMap}
-                suratTime={suratTime}
-                delayMinutes={delayMinutes}
-                progress={mapProgress}
-                interactive={true}
-                showDeviceOption={true}
-              />
+            {/* Right column: Animated RouteMap + 12-Station Vertical Timeline */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 14, minWidth: 0 }}>
+              <div className="breakdown" style={{ marginBottom: 0 }}>
+                <div className="eyebrow">Live corridor position</div>
+                <RouteMap
+                  legs={routeLegsForMap}
+                  suratTime={suratTime}
+                  delayMinutes={delayMinutes}
+                  progress={mapProgress}
+                  interactive={true}
+                  showDeviceOption={true}
+                />
+              </div>
+
+              {stationTimeline.length > 0 && (
+                <div className="breakdown" style={{ marginBottom: 0 }}>
+                  <div className="eyebrow">12-station corridor timeline</div>
+                  <div className="timeline" role="list" aria-label="Corridor station timeline">
+                    {stationTimeline.map((stop) => (
+                      <div key={stop.code} className={`timeline-stop ${stop.status}`} role="listitem">
+                        <div className="dot" aria-hidden="true" />
+                        <div className="info">
+                          <strong>
+                            {stop.name} <span className="timeline-code">({stop.code})</span>
+                          </strong>
+                          {(stop.arr || stop.dep) && (
+                            <span className="tabular timeline-times">
+                              {stop.arr || '—'} {stop.arr && stop.dep ? '–' : ''} {stop.dep || ''}
+                            </span>
+                          )}
+                          {stop.status === 'current' && <span className="pulse">▶ NEXT</span>}
+                        </div>
+                        <div className="distance tabular">{stop.distanceFromStart} km</div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         </div>

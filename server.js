@@ -1340,6 +1340,24 @@ function defaultZoneForService(serviceId, coachId) {
 
 function computeOnboardProgress({ legs, delayMinutes = 0, clock, status }) {
   if (!legs || legs.length === 0) return null;
+  const scenario = provider.getScenario();
+  const corridorLengthKm = scenario.corridorLengthKm || 508;
+  const maxSpeedKmh = scenario.maxSpeedKmh || 320;
+  const cruiseSpeedKmh = scenario.cruiseSpeedKmh || 300;
+  const stationOrder = ['M', 'THN', 'VIR', 'BSR', 'VAP', 'BLM', 'SRT', 'BRC', 'VDD', 'AND', 'ADI', 'SBR'];
+  const distances = scenario.stationDistancesKm || {};
+
+  // Cumulative km from M for each of the 12 corridor stations
+  const cumulativeKm = { M: 0 };
+  for (let i = 1; i < stationOrder.length; i++) {
+    const prev = stationOrder[i - 1];
+    const curr = stationOrder[i];
+    const segKm = distances[`${prev}-${curr}`] || 0;
+    cumulativeKm[curr] = cumulativeKm[prev] + segKm;
+  }
+  const rawMaxKm = cumulativeKm[stationOrder[stationOrder.length - 1]] || 1;
+  const scaledKm = (code) => Math.round(((cumulativeKm[code] || 0) / rawMaxKm) * corridorLengthKm);
+
   const clockMin = hhmmToMinutes(clock) || 0;
   const firstLeg = legs[0];
   const lastLeg = legs[legs.length - 1];
@@ -1347,8 +1365,31 @@ function computeOnboardProgress({ legs, delayMinutes = 0, clock, status }) {
   const lastArrMin = hhmmToMinutes(lastLeg.arr) + delayMinutes;
   const stName = (id) => (provider.getStation(id) ? provider.getStation(id).name : id);
 
+  // Build stop times map from booked legs + underlying service stops
+  const stopTimes = {};
+  for (const leg of legs) {
+    const svc = provider.getService(leg.serviceId);
+    if (svc && Array.isArray(svc.stops)) {
+      for (const st of svc.stops) {
+        if (!stopTimes[st.station]) {
+          stopTimes[st.station] = {
+            arr: st.arr ? minutesToHhmm(hhmmToMinutes(st.arr) + delayMinutes) : null,
+            dep: st.dep ? minutesToHhmm(hhmmToMinutes(st.dep) + delayMinutes) : null,
+          };
+        }
+      }
+    }
+    if (leg.fromStation && !stopTimes[leg.fromStation]) {
+      stopTimes[leg.fromStation] = { arr: null, dep: minutesToHhmm(hhmmToMinutes(leg.dep) + delayMinutes) };
+    }
+    if (leg.toStation && !stopTimes[leg.toStation]) {
+      stopTimes[leg.toStation] = { arr: minutesToHhmm(hhmmToMinutes(leg.arr) + delayMinutes), dep: null };
+    }
+  }
+
+  let baseResult;
   if (status === 'arrived' || clockMin >= lastArrMin) {
-    return {
+    baseResult = {
       status: 'arrived',
       section: `Arrived at ${stName(lastLeg.toStation)}`,
       nextStop: stName(lastLeg.toStation),
@@ -1357,10 +1398,8 @@ function computeOnboardProgress({ legs, delayMinutes = 0, clock, status }) {
       delayedEta: minutesToHhmm(lastArrMin),
       progressPct: 100,
     };
-  }
-
-  if (status !== 'boarded' && clockMin < firstDepMin) {
-    return {
+  } else if (status !== 'boarded' && clockMin < firstDepMin) {
+    baseResult = {
       status: 'pre_boarding',
       section: `At ${stName(firstLeg.fromStation)}`,
       nextStop: stName(firstLeg.toStation),
@@ -1369,31 +1408,72 @@ function computeOnboardProgress({ legs, delayMinutes = 0, clock, status }) {
       delayedEta: minutesToHhmm(hhmmToMinutes(firstLeg.arr) + delayMinutes),
       progressPct: 0,
     };
-  }
-
-  // Active / onboard
-  let activeLeg = firstLeg;
-  for (const leg of legs) {
-    const d = hhmmToMinutes(leg.dep);
-    const a = hhmmToMinutes(leg.arr) + delayMinutes;
-    if (clockMin >= d && clockMin <= a) {
-      activeLeg = leg;
-      break;
+  } else {
+    let activeLeg = firstLeg;
+    for (const leg of legs) {
+      const d = hhmmToMinutes(leg.dep);
+      const a = hhmmToMinutes(leg.arr) + delayMinutes;
+      if (clockMin >= d && clockMin <= a) {
+        activeLeg = leg;
+        break;
+      }
+      if (clockMin > a) activeLeg = leg;
     }
-    if (clockMin > a) activeLeg = leg;
+    const totalDur = Math.max(1, lastArrMin - firstDepMin);
+    const progressPct = Math.max(0, Math.min(100, Math.round(((clockMin - firstDepMin) / totalDur) * 100)));
+    const activeArrMin = hhmmToMinutes(activeLeg.arr);
+    baseResult = {
+      status: 'onboard',
+      section: `${stName(activeLeg.fromStation)} → ${stName(activeLeg.toStation)}`,
+      nextStop: stName(activeLeg.toStation),
+      nextStopId: activeLeg.toStation,
+      eta: activeLeg.arr,
+      delayedEta: minutesToHhmm(activeArrMin + delayMinutes),
+      progressPct,
+    };
   }
 
-  const totalDur = Math.max(1, lastArrMin - firstDepMin);
-  const progressPct = Math.max(0, Math.min(100, Math.round(((clockMin - firstDepMin) / totalDur) * 100)));
-  const activeArrMin = hhmmToMinutes(activeLeg.arr);
+  const startKm = scaledKm(firstLeg.fromStation);
+  const endKm = scaledKm(lastLeg.toStation);
+  const tripSpanKm = Math.max(0, endKm - startKm);
+  const distanceTravelledKm =
+    baseResult.status === 'arrived'
+      ? corridorLengthKm
+      : baseResult.status === 'pre_boarding'
+      ? 0
+      : Math.min(corridorLengthKm, startKm + Math.round((tripSpanKm * baseResult.progressPct) / 100));
+  const distanceRemainingKm = Math.max(0, corridorLengthKm - distanceTravelledKm);
+  const speedKmh = baseResult.status === 'onboard' ? cruiseSpeedKmh : 0;
+
+  const nextStopIdx = stationOrder.indexOf(baseResult.nextStopId);
+  const stationTimeline = stationOrder.map((code, idx) => {
+    let stopStatus = 'upcoming';
+    if (baseResult.status === 'arrived') {
+      stopStatus = 'passed';
+    } else if (nextStopIdx >= 0) {
+      if (idx < nextStopIdx) stopStatus = 'passed';
+      else if (idx === nextStopIdx) stopStatus = 'current';
+      else stopStatus = 'upcoming';
+    }
+    const t = stopTimes[code] || { arr: null, dep: null };
+    return {
+      code,
+      name: stName(code),
+      arr: t.arr,
+      dep: t.dep,
+      distanceFromStart: scaledKm(code),
+      status: stopStatus,
+    };
+  });
+
   return {
-    status: 'onboard',
-    section: `${stName(activeLeg.fromStation)} → ${stName(activeLeg.toStation)}`,
-    nextStop: stName(activeLeg.toStation),
-    nextStopId: activeLeg.toStation,
-    eta: activeLeg.arr,
-    delayedEta: minutesToHhmm(activeArrMin + delayMinutes),
-    progressPct,
+    ...baseResult,
+    speedKmh,
+    maxSpeedKmh,
+    distanceTravelledKm,
+    distanceRemainingKm,
+    corridorLengthKm,
+    stationTimeline,
   };
 }
 

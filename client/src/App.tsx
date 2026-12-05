@@ -83,6 +83,49 @@ function pageSummary(pathname: string, tripId: string | null, platform: number, 
   return 'MAHSR Connect sample journey.';
 }
 
+function A11yToggle() {
+  const { a11y, toggleHighContrast, cycleFontScale, toggleStepFree } = useApp();
+  const fontLabel = a11y.fontScale === 'normal' ? 'A' : a11y.fontScale === 'large' ? 'A+' : 'A++';
+
+  return (
+    <div className="a11y-toggle" role="group" aria-label="Accessibility controls">
+      <button
+        type="button"
+        className="a11y-btn"
+        aria-pressed={a11y.highContrast}
+        onClick={toggleHighContrast}
+        title="Toggle high contrast mode"
+        aria-label={`High contrast ${a11y.highContrast ? 'on' : 'off'}`}
+      >
+        <span aria-hidden="true">👁️</span>
+        <span className="a11y-btn-label">Contrast</span>
+      </button>
+      <button
+        type="button"
+        className="a11y-btn"
+        aria-pressed={a11y.fontScale !== 'normal'}
+        onClick={cycleFontScale}
+        title={`Font size: ${a11y.fontScale} (click to cycle)`}
+        aria-label={`Font size ${a11y.fontScale}, cycle`}
+      >
+        <span aria-hidden="true">🔤</span>
+        <span>{fontLabel}</span>
+      </button>
+      <button
+        type="button"
+        className="a11y-btn"
+        aria-pressed={a11y.stepFree}
+        onClick={toggleStepFree}
+        title="Toggle step-free routing preference"
+        aria-label={`Step-free routing ${a11y.stepFree ? 'on' : 'off'}`}
+      >
+        <span aria-hidden="true">♿</span>
+        <span className="a11y-btn-label">Step-Free</span>
+      </button>
+    </div>
+  );
+}
+
 export default function App() {
   const { ready, activeTripId, demoState, speak, stopSpeaking, speaking, ttsSupported, lang, setLang, t, user } = useApp();
   const [pathname, setPathname] = useState(window.location.pathname);
@@ -257,7 +300,8 @@ export default function App() {
           <DemoControls tripId={tripId || undefined} navigate={navigate} />
         </nav>
 
-        <div className="header-right" style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+        <div className="header-right" style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0, flexWrap: 'wrap' }}>
+          <A11yToggle />
           <button
             type="button"
             className="user-chip-btn"

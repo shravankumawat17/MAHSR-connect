@@ -280,6 +280,22 @@
     }
   ],
   "defaultService": "H1",
+  "corridorLengthKm": 508,
+  "stationDistancesKm": {
+    "M-THN": 34,
+    "THN-VIR": 28,
+    "VIR-BSR": 42,
+    "BSR-VAP": 55,
+    "VAP-BLM": 38,
+    "BLM-SRT": 52,
+    "SRT-BRC": 65,
+    "BRC-VDD": 70,
+    "VDD-AND": 38,
+    "AND-ADI": 40,
+    "ADI-SBR": 6
+  },
+  "maxSpeedKmh": 320,
+  "cruiseSpeedKmh": 300,
   "classes": [
     {
       "id": "EC",

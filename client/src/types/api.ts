@@ -316,6 +316,31 @@ export interface TripEventsResponse {
   count: number;
 }
 
+export interface StationTimelineStop {
+  code: StationCode;
+  name: string;
+  arr: string | null;
+  dep: string | null;
+  distanceFromStart: number;
+  status: 'passed' | 'current' | 'upcoming';
+}
+
+export interface OnboardProgress {
+  status: 'pre_boarding' | 'onboard' | 'arrived' | string;
+  section: string;
+  nextStop: string;
+  nextStopId: StationCode;
+  eta: string;
+  delayedEta: string;
+  progressPct: number;
+  speedKmh?: number;
+  maxSpeedKmh?: number;
+  distanceTravelledKm?: number;
+  distanceRemainingKm?: number;
+  corridorLengthKm?: number;
+  stationTimeline?: StationTimelineStop[];
+}
+
 export interface TripSnapshot {
   tripId: string;
   bookingId: string;
@@ -335,6 +360,7 @@ export interface TripSnapshot {
   clock?: string;
   qrData?: string;
   hmacSignature?: string;
+  onboardProgress?: OnboardProgress | null;
 }
 
 export interface VerifyTicketResponse {

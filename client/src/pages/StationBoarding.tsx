@@ -96,10 +96,19 @@ export default function StationBoarding({
     lastSpoken,
     lang,
     t,
+    a11y,
+    setStepFreeGlobal,
   } = useApp();
 
   const [busy, setBusy] = useState(true);
-  const [stepFree, setStepFree] = useState(true);
+  const [stepFree, setStepFreeState] = useState(() => a11y.stepFree ?? true);
+  useEffect(() => {
+    setStepFreeState(a11y.stepFree);
+  }, [a11y.stepFree]);
+  const setStepFree = (next: boolean) => {
+    setStepFreeState(next);
+    setStepFreeGlobal(next);
+  };
   const [reverseOrder, setReverseOrder] = useState(false);
   const [boardingBusy, setBoardingBusy] = useState(false);
   const [imgError, setImgError] = useState(false);

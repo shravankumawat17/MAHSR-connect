@@ -77,6 +77,33 @@ const DEMO_STATE_KEY = 'mahsr_demo_state';
 const SESSION_ID_KEY = 'mahsr_session_id';
 const LANG_KEY = 'mahsr_lang';
 const USER_KEY = 'mahsr_demo_user';
+const A11Y_KEY = 'mahsr_a11y';
+
+export interface A11yState {
+  highContrast: boolean;
+  fontScale: 'normal' | 'large' | 'xl';
+  stepFree: boolean;
+}
+
+function loadA11yState(): A11yState {
+  try {
+    const raw = localStorage.getItem(A11Y_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      return {
+        highContrast: Boolean(parsed?.highContrast),
+        fontScale:
+          parsed?.fontScale === 'large' || parsed?.fontScale === 'xl'
+            ? parsed.fontScale
+            : 'normal',
+        stepFree: Boolean(parsed?.stepFree),
+      };
+    }
+  } catch {
+    // ignore
+  }
+  return { highContrast: false, fontScale: 'normal', stepFree: false };
+}
 
 export interface DemoUser {
   name: string;
@@ -190,6 +217,11 @@ export interface AppCtx {
   user: DemoUser | null;
   signInDemoGoogle: (profile?: { name: string; email: string }) => DemoUser;
   signOut: () => void;
+  a11y: A11yState;
+  toggleHighContrast: () => void;
+  cycleFontScale: () => void;
+  toggleStepFree: () => void;
+  setStepFreeGlobal: (next: boolean) => void;
 }
 
 const Ctx = createContext<AppCtx | null>(null);
@@ -250,6 +282,48 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     (key: string, vars?: Record<string, string | number>) => translate(lang, key, vars),
     [lang]
   );
+
+  // Accessibility state (persisted in localStorage + applied to <html>)
+  const [a11y, setA11y] = useState<A11yState>(() => loadA11yState());
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(A11Y_KEY, JSON.stringify(a11y));
+    } catch {
+      // ignore
+    }
+    if (typeof document !== 'undefined') {
+      const root = document.documentElement;
+      root.classList.toggle('high-contrast', a11y.highContrast);
+      root.classList.remove('font-large', 'font-xl');
+      if (a11y.fontScale === 'large') root.classList.add('font-large');
+      if (a11y.fontScale === 'xl') root.classList.add('font-xl');
+    }
+  }, [a11y]);
+
+  const toggleHighContrast = useCallback(() => {
+    setA11y((prev) => ({ ...prev, highContrast: !prev.highContrast }));
+  }, []);
+
+  const cycleFontScale = useCallback(() => {
+    setA11y((prev) => ({
+      ...prev,
+      fontScale:
+        prev.fontScale === 'normal'
+          ? 'large'
+          : prev.fontScale === 'large'
+          ? 'xl'
+          : 'normal',
+    }));
+  }, []);
+
+  const toggleStepFree = useCallback(() => {
+    setA11y((prev) => ({ ...prev, stepFree: !prev.stepFree }));
+  }, []);
+
+  const setStepFreeGlobal = useCallback((next: boolean) => {
+    setA11y((prev) => ({ ...prev, stepFree: next }));
+  }, []);
 
   // TTS state
   const ttsSupported = typeof window !== 'undefined' && 'speechSynthesis' in window;
@@ -616,6 +690,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         user,
         signInDemoGoogle,
         signOut,
+        a11y,
+        toggleHighContrast,
+        cycleFontScale,
+        toggleStepFree,
+        setStepFreeGlobal,
       }}
     >
       {children}

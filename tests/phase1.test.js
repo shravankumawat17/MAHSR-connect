@@ -131,11 +131,18 @@ setTimeout(() => {
     const tripDelayed = JSON.parse((await req('/api/trips/' + tripId, 'GET')).body);
     check('delay +5 misses 11:06 and picks 11:26 Local A2', tripDelayed.lastMile && tripDelayed.lastMile.nextDeparture === '11:26' && tripDelayed.lastMile.homeArrival === '11:51', JSON.stringify(tripDelayed.lastMile));
     check('onboardProgress present', tripDelayed.onboardProgress && typeof tripDelayed.onboardProgress.progressPct === 'number');
+    check('onboardProgress has 12-station timeline & 508km corridor', tripDelayed.onboardProgress && tripDelayed.onboardProgress.corridorLengthKm === 508 && tripDelayed.onboardProgress.maxSpeedKmh === 320 && Array.isArray(tripDelayed.onboardProgress.stationTimeline) && tripDelayed.onboardProgress.stationTimeline.length === 12);
 
-    // Disruption alternatives
+    // Disruption alternatives (at 07:35 before H2 departs at 09:00)
     await req('/api/demo/events', 'POST', { tripId, type: 'make_connection_unavailable', eventId: 'ev-disrupt' });
     const tripDisrupted = JSON.parse((await req('/api/trips/' + tripId, 'GET')).body);
     check('disruptionAlternatives populated', Array.isArray(tripDisrupted.disruptionAlternatives) && tripDisrupted.disruptionAlternatives.length > 0 && tripDisrupted.disruptionAlternatives[0].planningOnly === true);
+
+    // Board train at 09:00 -> cruising 300 km/h
+    await req('/api/demo/events', 'POST', { tripId, type: 'board', clock: '09:00', eventId: 'ev-board-0900' });
+    const tripOnboard = JSON.parse((await req('/api/trips/' + tripId, 'GET')).body);
+    check('onboard cruising speedKmh is 300', tripOnboard.onboardProgress && tripOnboard.onboardProgress.speedKmh === 300, String(tripOnboard.onboardProgress && tripOnboard.onboardProgress.speedKmh));
+    check('onboard distanceRemainingKm < 508', tripOnboard.onboardProgress && tripOnboard.onboardProgress.distanceRemainingKm < 508 && tripOnboard.onboardProgress.distanceTravelledKm > 0);
 
     // Dynamic revision in /events
     const evList = JSON.parse((await req('/api/trips/' + tripId + '/events', 'GET')).body);

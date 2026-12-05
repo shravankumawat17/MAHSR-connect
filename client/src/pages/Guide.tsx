@@ -4,7 +4,7 @@ import { api } from '../services/api';
 import { ALL_STATION_CODES, translateStation } from '../i18n/translations';
 
 export default function Guide({ navigate }: { navigate: (to: string) => void }) {
-  const { activeTripId, speak, stopSpeaking, speaking, ttsSupported, lang } = useApp();
+  const { activeTripId, speak, stopSpeaking, speaking, ttsSupported, lang, a11y } = useApp();
   const tripId = activeTripId || sessionStorage.getItem('mahsr_booking_id');
   const stationName = (code: string) => translateStation(lang, code);
 
@@ -81,7 +81,7 @@ export default function Guide({ navigate }: { navigate: (to: string) => void }) 
       sp.set('budget', String(parsedFields.budget));
       sp.set('budgetMode', 'strict');
     }
-    if (parsedFields?.stepFree) sp.set('stepFree', 'true');
+    if (parsedFields?.stepFree || a11y.stepFree) sp.set('stepFree', 'true');
     navigate('/results?' + sp.toString());
   };
 
