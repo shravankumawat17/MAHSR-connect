@@ -4,7 +4,24 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content="MAHSR Connect · local passenger journey app (no keys, no paid services)" />
+    <meta name="theme-color" content="#1955bb" />
     <title>MAHSR Connect</title>
+    <script>
+      // Apply the saved theme before paint to avoid a light/dark flash.
+      (function () {
+        try {
+          var mode = localStorage.getItem('mahsr_theme') || 'system';
+          var dark = mode === 'dark' ||
+            (mode === 'system' && window.matchMedia &&
+              window.matchMedia('(prefers-color-scheme: dark)').matches);
+          var resolved = dark ? 'dark' : 'light';
+          document.documentElement.dataset.theme = resolved;
+          document.documentElement.style.colorScheme = resolved;
+        } catch (e) {
+          document.documentElement.dataset.theme = 'light';
+        }
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

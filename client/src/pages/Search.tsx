@@ -2,6 +2,9 @@ import { useState, useEffect, useRef, type CSSProperties } from 'react';
 import { useApp } from '../context/AppContext';
 import { api } from '../services/api';
 import { isPlayablePair, translateStation } from '../i18n/translations';
+import { useOnboarding } from '../hooks/useOnboarding';
+import { onboardingSteps } from '../utils/engagement';
+import OnboardingCoach from '../components/OnboardingCoach';
 
 interface StationOption {
   code: string;
@@ -116,6 +119,15 @@ export default function Search({ navigate }: { navigate: (to: string) => void })
 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+
+  const onboarding = useOnboarding(onboardingSteps);
+  const dateTrackRef = useRef<HTMLDetailsElement>(null);
+
+  useEffect(() => {
+    if (onboarding.isActive && onboarding.index === 1 && dateTrackRef.current) {
+      dateTrackRef.current.open = true;
+    }
+  }, [onboarding.isActive, onboarding.index]);
 
   // Inline assisted planning state
   const [planOpen, setPlanOpen] = useState(false);
@@ -282,6 +294,9 @@ export default function Search({ navigate }: { navigate: (to: string) => void })
         <header className="search-intro">
           <h1>{t('search.title')}</h1>
           <p>{t('search.subtitle')}</p>
+          <button type="button" className="search-tour-btn" onClick={onboarding.startOnboarding}>
+            <span aria-hidden="true">✦</span> Take the 30-second tour
+          </button>
         </header>
         <div className="search-panel">
           <form onSubmit={handleSubmit} className="search-form">
@@ -369,7 +384,7 @@ export default function Search({ navigate }: { navigate: (to: string) => void })
                 </select>
               </div>
             </div>
-            <details className="search-date-track" onToggle={(e) => {
+            <details ref={dateTrackRef} className="search-date-track" onToggle={(e) => {
               if (e.currentTarget.open) scrollToDate(date);
             }}>
               <summary>{t('search.browseDateTrack')}</summary>
@@ -759,6 +774,14 @@ export default function Search({ navigate }: { navigate: (to: string) => void })
           </div>
         </aside>
       </div>
+
+      <OnboardingCoach
+        step={onboarding.step}
+        index={onboarding.index}
+        total={onboarding.total}
+        onNext={onboarding.next}
+        onFinish={onboarding.finish}
+      />
     </section>
   );
 }

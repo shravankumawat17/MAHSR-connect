@@ -249,6 +249,15 @@ textarea:focus-visible {
 
 .search-date-track {
   margin-top: -8px;
+  /* A scrollable date strip must not contribute its max-content width to the
+     single-column search grid. Without this the whole form stretches when the
+     date track opens. */
+  min-width: 0;
+  max-width: 100%;
+}
+
+.search-form > * {
+  min-width: 0;
 }
 
 .search-date-track summary,

@@ -78,11 +78,36 @@ const SESSION_ID_KEY = 'mahsr_session_id';
 const LANG_KEY = 'mahsr_lang';
 const USER_KEY = 'mahsr_demo_user';
 const A11Y_KEY = 'mahsr_a11y';
+const THEME_KEY = 'mahsr_theme';
+
+export type ThemeMode = 'light' | 'dark' | 'system';
+export type ResolvedTheme = 'light' | 'dark';
 
 export interface A11yState {
   highContrast: boolean;
   fontScale: 'normal' | 'large' | 'xl';
   stepFree: boolean;
+  reducedMotion: boolean;
+}
+
+function loadThemeMode(): ThemeMode {
+  try {
+    const saved = localStorage.getItem(THEME_KEY);
+    if (saved === 'light' || saved === 'dark' || saved === 'system') return saved;
+  } catch {
+    // ignore
+  }
+  return 'system';
+}
+
+function systemPrefersDark(): boolean {
+  if (typeof window === 'undefined' || !window.matchMedia) return false;
+  return window.matchMedia('(prefers-color-scheme: dark)').matches;
+}
+
+function systemPrefersReducedMotion(): boolean {
+  if (typeof window === 'undefined' || !window.matchMedia) return false;
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
 function loadA11yState(): A11yState {
@@ -97,12 +122,21 @@ function loadA11yState(): A11yState {
             ? parsed.fontScale
             : 'normal',
         stepFree: Boolean(parsed?.stepFree),
+        reducedMotion:
+          typeof parsed?.reducedMotion === 'boolean'
+            ? parsed.reducedMotion
+            : systemPrefersReducedMotion(),
       };
     }
   } catch {
     // ignore
   }
-  return { highContrast: false, fontScale: 'normal', stepFree: false };
+  return {
+    highContrast: false,
+    fontScale: 'normal',
+    stepFree: false,
+    reducedMotion: systemPrefersReducedMotion(),
+  };
 }
 
 export interface DemoUser {
@@ -222,6 +256,11 @@ export interface AppCtx {
   cycleFontScale: () => void;
   toggleStepFree: () => void;
   setStepFreeGlobal: (next: boolean) => void;
+  setReducedMotion: (next: boolean) => void;
+  themeMode: ThemeMode;
+  resolvedTheme: ResolvedTheme;
+  setThemeMode: (mode: ThemeMode) => void;
+  cycleTheme: () => void;
 }
 
 const Ctx = createContext<AppCtx | null>(null);
@@ -283,6 +322,45 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [lang]
   );
 
+  // Theme state (light / dark / system), persisted in localStorage.
+  const [themeMode, setThemeModeState] = useState<ThemeMode>(() => loadThemeMode());
+  const [systemDark, setSystemDark] = useState<boolean>(() => systemPrefersDark());
+  const resolvedTheme: ResolvedTheme =
+    themeMode === 'system' ? (systemDark ? 'dark' : 'light') : themeMode;
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    const onChange = (event: MediaQueryListEvent) => setSystemDark(event.matches);
+    setSystemDark(mq.matches);
+    if (mq.addEventListener) mq.addEventListener('change', onChange);
+    else mq.addListener(onChange);
+    return () => {
+      if (mq.removeEventListener) mq.removeEventListener('change', onChange);
+      else mq.removeListener(onChange);
+    };
+  }, []);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(THEME_KEY, themeMode);
+    } catch {
+      // ignore
+    }
+    if (typeof document !== 'undefined') {
+      document.documentElement.dataset.theme = resolvedTheme;
+      document.documentElement.style.colorScheme = resolvedTheme;
+    }
+  }, [themeMode, resolvedTheme]);
+
+  const setThemeMode = useCallback((mode: ThemeMode) => {
+    setThemeModeState(mode);
+  }, []);
+
+  const cycleTheme = useCallback(() => {
+    setThemeModeState((prev) => (prev === 'light' ? 'dark' : prev === 'dark' ? 'system' : 'light'));
+  }, []);
+
   // Accessibility state (persisted in localStorage + applied to <html>)
   const [a11y, setA11y] = useState<A11yState>(() => loadA11yState());
 
@@ -295,6 +373,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     if (typeof document !== 'undefined') {
       const root = document.documentElement;
       root.classList.toggle('high-contrast', a11y.highContrast);
+      root.classList.toggle('reduce-motion', a11y.reducedMotion);
       root.classList.remove('font-large', 'font-xl');
       if (a11y.fontScale === 'large') root.classList.add('font-large');
       if (a11y.fontScale === 'xl') root.classList.add('font-xl');
@@ -323,6 +402,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const setStepFreeGlobal = useCallback((next: boolean) => {
     setA11y((prev) => ({ ...prev, stepFree: next }));
+  }, []);
+
+  const setReducedMotion = useCallback((next: boolean) => {
+    setA11y((prev) => ({ ...prev, reducedMotion: next }));
   }, []);
 
   // TTS state
@@ -695,6 +778,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         cycleFontScale,
         toggleStepFree,
         setStepFreeGlobal,
+        setReducedMotion,
+        themeMode,
+        resolvedTheme,
+        setThemeMode,
+        cycleTheme,
       }}
     >
       {children}

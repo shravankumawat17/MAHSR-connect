@@ -4,6 +4,7 @@ import { useApp } from '../context/AppContext';
 import { api } from '../services/api';
 import Alerts from '../components/Alerts';
 import type { BookingLeg, TripSnapshot } from '../types/api';
+import { recordTripHistory } from '../utils/history';
 
 const STATION_NAMES: Record<string, string> = {
   M: 'Mumbai BKC',
@@ -100,6 +101,7 @@ export default function Ticket({ id, navigate }: { id: string; navigate: (to: st
       .then(async (t) => {
         if (cancelled) return;
         setTrip(t);
+        recordTripHistory(t);
         setActiveTripId(t.tripId || t.bookingId || id);
         const ref = t.bookingId || id;
         const payload =

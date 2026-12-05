@@ -1,6 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { DEMO_SEQUENCE, useApp } from './context/AppContext';
-import { LANG_LABELS, type Lang } from './i18n/translations';
 import Home from './pages/Home';
 import Search from './pages/Search';
 import HelpMePlan from './pages/HelpMePlan';
@@ -14,7 +13,12 @@ import Onboard from './pages/Onboard';
 import Arrival from './pages/Arrival';
 import Guide from './pages/Guide';
 import Login from './pages/Login';
-import DemoControls from './components/DemoControls';
+import Dashboard from './pages/Dashboard';
+import History from './pages/History';
+import Settings from './pages/Settings';
+import Notifications from './pages/Notifications';
+import Navbar from './components/Navbar';
+import { SettingsModal } from './components/SettingsModal';
 
 type Route = { path: string; component: React.ComponentType<any> };
 
@@ -38,6 +42,10 @@ const ROUTES: Route[] = [
   { path: '/arrival/:id', component: Arrival },
   { path: '/guide', component: Guide },
   { path: '/login', component: Login },
+  { path: '/dashboard', component: Dashboard },
+  { path: '/history', component: History },
+  { path: '/settings', component: Settings },
+  { path: '/notifications', component: Notifications },
 ];
 
 function resolve(pathname: string) {
@@ -53,8 +61,23 @@ function resolve(pathname: string) {
 }
 
 function pageSummary(pathname: string, tripId: string | null, platform: number, zone: string, delayMinutes: number): string {
-  if (pathname === '/' || pathname === '/search') {
+  if (pathname === '/') {
+    return 'Welcome to MAHSR Connect. Plan a journey on the Mumbai Ahmedabad corridor, compare bullet and regular trains, and see door to door fares.';
+  }
+  if (pathname === '/search') {
     return 'Find a train between Boisar, Surat, and Ahmedabad. Choose your date, rail mode, and home or onward travel.';
+  }
+  if (pathname === '/dashboard') {
+    return 'Your travel dashboard. Journey statistics, badges, next trip, notifications and quick actions.';
+  }
+  if (pathname === '/history') {
+    return 'Your journey history. Filter completed, upcoming, active and cancelled journeys, then open a live trip or ticket.';
+  }
+  if (pathname === '/settings') {
+    return 'Settings. Change theme, reduce motion, notification preferences, journey defaults and privacy options.';
+  }
+  if (pathname === '/notifications') {
+    return 'Notifications. Journey events, platform changes, delays and first run tips.';
   }
   if (pathname === '/plan' || pathname === '/guide') {
     return 'Assisted planning and voice guide. Type a plain-language request or tap a question chip.';
@@ -83,56 +106,19 @@ function pageSummary(pathname: string, tripId: string | null, platform: number, 
   return 'MAHSR Connect sample journey.';
 }
 
-function A11yToggle() {
-  const { a11y, toggleHighContrast, cycleFontScale, toggleStepFree } = useApp();
-  const fontLabel = a11y.fontScale === 'normal' ? 'A' : a11y.fontScale === 'large' ? 'A+' : 'A++';
-
-  return (
-    <div className="a11y-toggle" role="group" aria-label="Accessibility controls">
-      <button
-        type="button"
-        className="a11y-btn"
-        aria-pressed={a11y.highContrast}
-        onClick={toggleHighContrast}
-        title="Toggle high contrast mode"
-        aria-label={`High contrast ${a11y.highContrast ? 'on' : 'off'}`}
-      >
-        <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true">
-          <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" strokeWidth="2" />
-          <path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor" />
-        </svg>
-        <span className="a11y-btn-label">Contrast</span>
-      </button>
-      <button
-        type="button"
-        className="a11y-btn"
-        aria-pressed={a11y.fontScale !== 'normal'}
-        onClick={cycleFontScale}
-        title={`Font size: ${a11y.fontScale} (click to cycle)`}
-        aria-label={`Font size ${a11y.fontScale}, cycle`}
-      >
-        <span>{fontLabel}</span>
-      </button>
-      <button
-        type="button"
-        className="a11y-btn"
-        aria-pressed={a11y.stepFree}
-        onClick={toggleStepFree}
-        title="Toggle step-free routing preference"
-        aria-label={`Step-free routing ${a11y.stepFree ? 'on' : 'off'}`}
-      >
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M16 18a6 6 0 1 1-9-7m3-3 1 6h6l3 6 2-1M11 11h5" />
-          <circle cx="10" cy="4" r="1" fill="currentColor" />
-        </svg>
-        <span className="a11y-btn-label">Step-Free</span>
-      </button>
-    </div>
-  );
-}
-
 export default function App() {
-  const { ready, activeTripId, demoState, demoActions, speak, stopSpeaking, speaking, ttsSupported, lang, setLang, t, user } = useApp();
+  const {
+    ready,
+    activeTripId,
+    demoState,
+    demoActions,
+    speak,
+    stopSpeaking,
+    speaking,
+    ttsSupported,
+    lang,
+    t,
+  } = useApp();
   const [location, setLocation] = useState(() => ({
     pathname: window.location.pathname,
     search: window.location.search,
@@ -143,6 +129,7 @@ export default function App() {
   const demoStepRunning = useRef(false);
   const [demoError, setDemoError] = useState('');
   const [demoPulse, setDemoPulse] = useState(0);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const fullDemo = new URLSearchParams(search).get('demo') === 'full';
 
   const navigate = useCallback((to: string) => {
@@ -160,6 +147,28 @@ export default function App() {
   useEffect(() => {
     document.documentElement.lang = lang;
   }, [lang]);
+
+  const focusSearch = useCallback(() => {
+    if (window.location.pathname !== '/search') {
+      navigate('/search');
+    }
+    window.setTimeout(() => {
+      const target = document.querySelector<HTMLElement>('#search-from');
+      target?.focus();
+      target?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }, 120);
+  }, [navigate]);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        focusSearch();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [focusSearch]);
 
   useEffect(() => {
     if (!ready || !fullDemo || !pathname.startsWith('/ticket/') || !activeTripId || demoError) return;
@@ -204,13 +213,7 @@ export default function App() {
 
   const isSearchActive = ['/', '/search', '/results', '/seat', '/review'].includes(pathname);
   const isPlanActive = pathname === '/plan' || pathname === '/guide';
-  const isTripActive =
-    pathname.startsWith('/trip') ||
-    pathname.startsWith('/station') ||
-    pathname.startsWith('/onboard') ||
-    pathname.startsWith('/arrival') ||
-    pathname.startsWith('/ticket');
-  const isFullBleedSearch = pathname === '/' || pathname === '/search';
+  const isFullBleedSearch = pathname === '/search';
   const bookingSteps = [
     { path: '/results', label: t('booking.trains') },
     { path: '/seat', label: t('booking.seats') },
@@ -245,141 +248,18 @@ export default function App() {
         Skip to content
       </a>
 
-      <header className="header">
-        <a
-          href="/search"
-          className="brand"
-          onClick={(e) => {
-            e.preventDefault();
-            navigate('/search');
-          }}
-        >
-          <svg viewBox="0 0 38 22" width="38" height="22" aria-hidden="true">
-            <path
-              fill="var(--brand-mark)"
-              d="M2 16C13 12 22 2 33 5c2.5.8 4 3 4.5 6.5-8-4.5-15-4-23 0L3 18Z"
-            />
-            <path
-              fill="var(--brand-stripe)"
-              d="M4 20c12-3 19-11 31-8-8.5-.5-14.5 6.5-24 8Z"
-            />
-          </svg>
-          <span>MAHSR Connect</span>
-        </a>
+      <Navbar
+        navigate={navigate}
+        pathname={pathname}
+        tripHref={tripHref}
+        speaking={speaking}
+        onVoiceToggle={handleVoiceToggle}
+        onSearchShortcut={focusSearch}
+        onOpenSettings={() => setSettingsOpen(true)}
+        activeTripId={activeTripId}
+      />
 
-        <nav className="nav" aria-label="Primary navigation">
-          <a
-            href="/search"
-            className={`nav-link hide-on-phone ${isSearchActive ? 'active' : ''}`}
-            aria-current={isSearchActive ? 'page' : undefined}
-            onClick={(e) => {
-              e.preventDefault();
-              navigate('/search');
-            }}
-          >
-            {t('nav.findTrain')}
-          </a>
-          <a
-            href="/plan"
-            className={`nav-link hide-on-phone ${isPlanActive ? 'active' : ''}`}
-            aria-current={isPlanActive ? 'page' : undefined}
-            onClick={(e) => {
-              e.preventDefault();
-              navigate('/plan');
-            }}
-          >
-            {t('nav.helpPlan')}
-          </a>
-          <a
-            href={tripHref}
-            className={`nav-link hide-on-phone ${isTripActive ? 'active' : ''}`}
-            aria-current={isTripActive ? 'page' : undefined}
-            onClick={(e) => {
-              e.preventDefault();
-              navigate(tripHref);
-            }}
-          >
-            {t('nav.myTrip')}
-          </a>
-
-          <button
-            type="button"
-            className="nav-link utility"
-            onClick={handleVoiceToggle}
-            aria-pressed={speaking}
-            aria-label={speaking ? 'Stop voice guide' : t('nav.voiceGuide')}
-            title={speaking ? 'Stop voice guide' : 'Read current page summary aloud'}
-            style={{ gap: 6 }}
-          >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
-              {speaking ? (
-                <line x1="23" y1="9" x2="17" y2="15" />
-              ) : (
-                <>
-                  <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
-                  <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
-                </>
-              )}
-            </svg>
-            <span>{speaking ? 'Stop voice' : t('nav.voiceGuide')}</span>
-          </button>
-
-          <DemoControls tripId={tripId || undefined} navigate={navigate} />
-        </nav>
-
-        <div className="header-right">
-          {activeTripId && (
-            <span className="demo-mode-badge" title="Sample trip data">
-              🎬 Demo Mode
-            </span>
-          )}
-          <A11yToggle />
-          <button
-            type="button"
-            className="user-chip-btn"
-            onClick={() => navigate('/login')}
-            aria-label={user ? `Account: ${user.name}` : 'Sign in with Google Demo'}
-            title={user ? `${user.name} (${user.email})` : 'Sign in with Google (Demo)'}
-          >
-            {user ? (
-              <>
-                <span
-                  aria-hidden="true"
-                  style={{
-                    width: 22,
-                    height: 22,
-                    borderRadius: '50%',
-                    background: 'var(--teal)',
-                    color: '#fff',
-                    display: 'inline-grid',
-                    placeItems: 'center',
-                    fontSize: 11,
-                    fontWeight: 800,
-                  }}
-                >
-                  {user.initials}
-                </span>
-                <span className="hide-on-phone">{user.name.split(' ')[0]}</span>
-              </>
-            ) : (
-              <span>Sign in</span>
-            )}
-          </button>
-          <select
-            className="lang-select"
-            aria-label="Language"
-            value={lang}
-            onChange={(e) => setLang(e.target.value as Lang)}
-          >
-            {(Object.keys(LANG_LABELS) as Lang[]).map((code) => (
-              <option key={code} value={code}>
-                {code === 'en' ? LANG_LABELS[code].code : LANG_LABELS[code].name}
-              </option>
-            ))}
-          </select>
-        </div>
-      </header>
+      <SettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} />
 
       <main
         ref={mainRef}
@@ -435,19 +315,21 @@ export default function App() {
           <span>{t('nav.helpPlan')}</span>
         </a>
         <a
-          href={tripHref}
-          className={isTripActive ? 'active' : ''}
-          aria-current={isTripActive ? 'page' : undefined}
+          href="/dashboard"
+          className={pathname === '/dashboard' ? 'active' : ''}
+          aria-current={pathname === '/dashboard' ? 'page' : undefined}
           onClick={(e) => {
             e.preventDefault();
-            navigate(tripHref);
+            navigate('/dashboard');
           }}
         >
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <rect x="3" y="4" width="18" height="16" rx="2" />
-            <path d="M3 10h18" />
+            <rect x="3" y="3" width="7" height="9" rx="1.5" />
+            <rect x="14" y="3" width="7" height="5" rx="1.5" />
+            <rect x="14" y="12" width="7" height="9" rx="1.5" />
+            <rect x="3" y="16" width="7" height="5" rx="1.5" />
           </svg>
-          <span>{t('nav.myTrip')}</span>
+          <span>Account</span>
         </a>
       </nav>
     </div>
