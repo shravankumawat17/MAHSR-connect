@@ -631,8 +631,7 @@ p, .route {
 
 .strip {
   display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(58px, 1fr));
   gap: 8px;
   margin: 16px 0;
 }

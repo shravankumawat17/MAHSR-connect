@@ -46,7 +46,43 @@ function buildDeterministicSeatOrder() {
   return order;
 }
 
-const DETERMINISTIC_SEAT_ORDER = buildDeterministicSeatOrder();
+const classesById = {};
+const classSeatOrderById = {};
+const scenarioClasses = Array.isArray(scenario.classes) && scenario.classes.length > 0
+  ? scenario.classes
+  : [
+      {
+        id: 'CC',
+        name: 'Chair Car',
+        formation: scenario.formation,
+        seatLayout: scenario.seatLayout,
+        fareMultiplier: 1.0,
+      },
+    ];
+
+function buildSeatOrderForClass(cls) {
+  const order = cls.id === 'CC' ? [...PRIORITY_SEATS] : [];
+  const seen = new Set(order);
+  for (const coach of cls.formation || []) {
+    for (const row of (cls.seatLayout && cls.seatLayout.rows) || []) {
+      for (const letter of (cls.seatLayout && cls.seatLayout.letters) || []) {
+        const key = `${coach}/${row}${letter}`;
+        if (!seen.has(key)) {
+          seen.add(key);
+          order.push(key);
+        }
+      }
+    }
+  }
+  return order;
+}
+
+for (const cls of scenarioClasses) {
+  classesById[cls.id] = cls;
+  classSeatOrderById[cls.id] = buildSeatOrderForClass(cls);
+}
+
+const DETERMINISTIC_SEAT_ORDER = classSeatOrderById.CC || buildDeterministicSeatOrder();
 
 function hhmmToMinutes(s) {
   const m = /^(\d{1,2}):(\d{2})$/.exec(String(s));
@@ -103,12 +139,26 @@ function getService(id) {
   return servicesById[id] || null;
 }
 
-function getFormation() {
-  return scenario.formation;
+function getClasses() {
+  return scenarioClasses;
 }
 
-function getSeatLayout() {
-  return scenario.seatLayout;
+function getClass(id) {
+  return classesById[id] || null;
+}
+
+function getDefaultClass() {
+  return scenario.defaultClass || 'CC';
+}
+
+function getFormation(classId) {
+  const cls = classId ? getClass(classId) : null;
+  return (cls && cls.formation) || scenario.formation;
+}
+
+function getSeatLayout(classId) {
+  const cls = classId ? getClass(classId) : null;
+  return (cls && cls.seatLayout) || scenario.seatLayout;
 }
 
 function getPlatformZoneOrder() {
@@ -201,11 +251,13 @@ function getStartingThroughSeats(date, serviceId) {
   return DETERMINISTIC_SEAT_ORDER.length;
 }
 
-function getDeterministicFreeSeats(date, runId, _segmentIndex) {
+function getDeterministicFreeSeats(date, runId, _segmentIndex, classId = 'CC') {
+  const clsId = classesById[classId] ? classId : getDefaultClass();
+  const order = classSeatOrderById[clsId] || DETERMINISTIC_SEAT_ORDER;
   const count = getStartingThroughSeats(date, runId);
-  const freeSet = new Set(DETERMINISTIC_SEAT_ORDER.slice(0, Math.max(0, count)));
+  const freeSet = new Set(order.slice(0, Math.max(0, count)));
   const byDate = scenario.startingThroughSeatsByDate || {};
-  if (!byDate[date] && isValidDateInWindow(date)) {
+  if (!byDate[date] && isValidDateInWindow(date) && clsId === 'CC') {
     freeSet.add('C2/12A');
     freeSet.add('C1/11A');
     freeSet.add('C1/11B');
@@ -257,6 +309,9 @@ module.exports = {
   isPlayablePair,
   getServices,
   getService,
+  getClasses,
+  getClass,
+  getDefaultClass,
   getFormation,
   getSeatLayout,
   getPlatformZoneOrder,

@@ -81,6 +81,14 @@ export interface SeatLayout {
   windows: string[];
 }
 
+export interface ClassInfo {
+  id: 'EC' | 'CC';
+  name: string;
+  formation: string[];
+  seatLayout: SeatLayout;
+  fareMultiplier: number;
+}
+
 export interface Scenario {
   date: string;
   zone: string;
@@ -89,6 +97,8 @@ export interface Scenario {
   minimumInterchangeMinutes: number;
   services: RailService[];
   defaultService: string;
+  classes?: ClassInfo[];
+  defaultClass?: string;
   formation: string[];
   initialPlatform: number;
   platformZoneOrder: Record<string, string[]>;
@@ -196,6 +206,10 @@ export interface CoachAvailability {
 
 export interface SeatsResponse {
   runId: string;
+  date?: string;
+  classId?: 'EC' | 'CC' | string;
+  className?: string;
+  fareMultiplier?: number;
   from: StationCode;
   to: StationCode;
   segments: number[];
@@ -209,6 +223,7 @@ export interface HoldSeatSpec {
   segmentIndex: number;
   coach: string;
   seat: string;
+  classId?: string;
 }
 
 export interface HoldRequest {
@@ -262,6 +277,7 @@ export interface BookingLeg {
   arr?: string;
   coach: string;
   seat: string;
+  classId?: string;
   fare?: number;
 }
 

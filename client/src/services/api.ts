@@ -64,9 +64,9 @@ export const api = {
   search: (
     params: URLSearchParams | Record<string, string | number | boolean | undefined | null>
   ) => requestJson<SearchResponse>('/api/search?' + toSearchParams(params).toString()),
-  seats: (runId: string, from: string, to: string, date?: string) =>
+  seats: (runId: string, from: string, to: string, date?: string, classId?: string) =>
     requestJson<SeatsResponse>(
-      `/api/runs/${encodeURIComponent(runId)}/seats?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}${date ? `&date=${encodeURIComponent(date)}` : ''}`
+      `/api/runs/${encodeURIComponent(runId)}/seats?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}${date ? `&date=${encodeURIComponent(date)}` : ''}${classId ? `&class=${encodeURIComponent(classId)}` : ''}`
     ),
   hold: (body: HoldRequest) =>
     requestJson<HoldResponse>('/api/holds', { method: 'POST', body: JSON.stringify(body) }),

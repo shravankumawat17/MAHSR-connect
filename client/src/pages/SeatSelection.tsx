@@ -12,6 +12,7 @@ interface StoredSeatSelection {
   arr?: string;
   coach: string;
   seat: string;
+  classId?: string;
   segments: number[];
   fare?: number;
 }
@@ -142,6 +143,41 @@ export default function SeatSelection({ navigate }: { navigate: (to: string) => 
     ];
   }, [journey, scenario]);
 
+  const classesList = useMemo(() => {
+    if (Array.isArray(scenario?.classes) && scenario.classes.length > 0) {
+      return scenario.classes;
+    }
+    return [
+      {
+        id: 'EC' as const,
+        name: 'Executive Chair Car',
+        formation: ['E1', 'E2'],
+        seatLayout: { rows: [1, 2, 3, 4, 5], letters: ['A', 'C', 'D', 'F'], aisleBetween: ['C', 'D'], windows: ['A', 'F'] },
+        fareMultiplier: 2.0,
+      },
+      {
+        id: 'CC' as const,
+        name: 'Chair Car',
+        formation: ['C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'C7', 'C8'],
+        seatLayout: { rows: [11, 12, 13, 14, 15, 16, 17, 18], letters: ['A', 'B', 'C', 'D'], aisleBetween: ['B', 'C'], windows: ['A', 'D'] },
+        fareMultiplier: 1.0,
+      },
+    ];
+  }, [scenario]);
+
+  const defaultClassId = scenario?.defaultClass || 'CC';
+
+  const [classByLeg, setClassByLeg] = useState<Record<number, string>>(() => {
+    try {
+      const raw = sessionStorage.getItem('mahsr_class_by_leg');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') return parsed;
+      }
+    } catch {}
+    return {};
+  });
+
   const [activeLegIdx, setActiveLegIdx] = useState(0);
   const [seatsByLeg, setSeatsByLeg] = useState<Record<number, SeatsResponse>>({});
   const [selectedByLeg, setSelectedByLeg] = useState<Record<number, string[]>>({});
@@ -156,7 +192,9 @@ export default function SeatSelection({ navigate }: { navigate: (to: string) => 
     setError('');
 
     Promise.all(
-      legs.map((leg) => api.seats(leg.serviceId, leg.from, leg.to, date))
+      legs.map((leg, idx) =>
+        api.seats(leg.serviceId, leg.from, leg.to, date, classByLeg[idx] || defaultClassId)
+      )
     )
       .then((responses) => {
         if (cancelled) return;
@@ -178,6 +216,7 @@ export default function SeatSelection({ navigate }: { navigate: (to: string) => 
         responses.forEach((res, idx) => {
           nextSeatsByLeg[idx] = res;
           const leg = legs[idx];
+          const legClass = res.classId || classByLeg[idx] || defaultClassId;
           const freeSet = new Set<string>();
           for (const coach of res.availability || []) {
             for (const s of coach.seats || []) {
@@ -189,7 +228,8 @@ export default function SeatSelection({ navigate }: { navigate: (to: string) => 
             ? savedSeats.filter(
                 (s) =>
                   s.serviceId === leg.serviceId &&
-                  (s.legIndex === undefined || s.legIndex === idx)
+                  (s.legIndex === undefined || s.legIndex === idx) &&
+                  (!s.classId || s.classId === legClass)
               )
             : [];
 
@@ -205,7 +245,7 @@ export default function SeatSelection({ navigate }: { navigate: (to: string) => 
 
           if (restored.length > 0) {
             nextSelected[idx] = restored.slice(0, party);
-          } else if (party === 1 && droppedSeats.length === 0 && freeSet.has(defaultSeat)) {
+          } else if (party === 1 && droppedSeats.length === 0 && legClass === 'CC' && freeSet.has(defaultSeat)) {
             nextSelected[idx] = [defaultSeat];
           } else {
             nextSelected[idx] = [];
@@ -214,7 +254,7 @@ export default function SeatSelection({ navigate }: { navigate: (to: string) => 
           const chosenFirst = nextSelected[idx][0];
           const chosenCoach = chosenFirst ? seatParts(chosenFirst)?.coach : null;
           const fallbackCoach =
-            res.availability?.find((c) => c.coach === 'C2')?.coach ||
+            (legClass === 'CC' && res.availability?.find((c) => c.coach === 'C2')?.coach) ||
             res.availability?.[0]?.coach ||
             'C1';
           nextCoach[idx] = chosenCoach || fallbackCoach;
@@ -241,10 +281,50 @@ export default function SeatSelection({ navigate }: { navigate: (to: string) => 
     return () => {
       cancelled = true;
     };
-  }, [legs, date, party, scenario?.defaultSeat]);
+  }, [legs, date, party, scenario?.defaultSeat, defaultClassId]);
+
+  const handleClassChange = async (nextClassId: string) => {
+    const leg = legs[activeLegIdx];
+    if (!leg) return;
+    const updatedMap = { ...classByLeg, [activeLegIdx]: nextClassId };
+    setClassByLeg(updatedMap);
+    try {
+      sessionStorage.setItem('mahsr_class_by_leg', JSON.stringify(updatedMap));
+    } catch {}
+    setConflictNotice('');
+    try {
+      const res = await api.seats(leg.serviceId, leg.from, leg.to, date, nextClassId);
+      setSeatsByLeg((prev) => ({ ...prev, [activeLegIdx]: res }));
+      const freeSet = new Set<string>();
+      for (const coach of res.availability || []) {
+        for (const s of coach.seats || []) {
+          if (s.free) freeSet.add(`${coach.coach}/${s.label}`);
+        }
+      }
+      const defaultSeat = scenario?.defaultSeat || 'C2/12A';
+      const nextPick =
+        party === 1 && nextClassId === 'CC' && freeSet.has(defaultSeat)
+          ? [defaultSeat]
+          : [];
+      setSelectedByLeg((prev) => ({ ...prev, [activeLegIdx]: nextPick }));
+      const fallbackCoach =
+        (nextClassId === 'CC' && res.availability?.find((c) => c.coach === 'C2')?.coach) ||
+        res.availability?.[0]?.coach ||
+        'E1';
+      setActiveCoachByLeg((prev) => ({ ...prev, [activeLegIdx]: fallbackCoach }));
+    } catch (e: any) {
+      setError(e?.message || 'Could not load class seats');
+    }
+  };
 
   const currentLeg = legs[activeLegIdx] || legs[0];
   const currentSeatsData = seatsByLeg[activeLegIdx];
+  const currentClassId =
+    currentSeatsData?.classId || classByLeg[activeLegIdx] || defaultClassId;
+  const currentClassObj =
+    classesList.find((c) => c.id === currentClassId) || classesList[classesList.length - 1];
+  const currentMultiplier =
+    currentSeatsData?.fareMultiplier ?? currentClassObj?.fareMultiplier ?? 1;
   const currentSelected = selectedByLeg[activeLegIdx] || [];
   const availability = currentSeatsData?.availability || [];
   const activeCoach =
@@ -301,6 +381,7 @@ export default function SeatSelection({ navigate }: { navigate: (to: string) => 
     legs.forEach((leg, idx) => {
       const chosen = selectedByLeg[idx] || [];
       const segments = seatsByLeg[idx]?.segments || [0];
+      const legClassId = seatsByLeg[idx]?.classId || classByLeg[idx] || defaultClassId;
       for (const full of chosen) {
         const sp = seatParts(full);
         if (!sp) continue;
@@ -313,6 +394,7 @@ export default function SeatSelection({ navigate }: { navigate: (to: string) => 
           arr: leg.arr,
           coach: sp.coach,
           seat: `${sp.row}${sp.letter}`,
+          classId: legClassId,
           segments,
           fare: leg.fare,
         });
@@ -348,14 +430,28 @@ export default function SeatSelection({ navigate }: { navigate: (to: string) => 
   if (!currentSeatsData) return null;
 
   const rows = currentSeatsData.seatLayout?.rows || [11, 12, 13, 14];
-  const columns = ['A', 'B', '', 'C', 'D'];
+  const layoutLetters = currentSeatsData.seatLayout?.letters || ['A', 'B', 'C', 'D'];
+  const aisleAfter = currentSeatsData.seatLayout?.aisleBetween?.[0] || layoutLetters[1];
+  const columns: string[] = [];
+  for (const l of layoutLetters) {
+    columns.push(l);
+    if (l === aisleAfter) columns.push('');
+  }
+  const windowLetters = currentSeatsData.seatLayout?.windows || ['A', 'D'];
   const freeSeatsInCoach = (coachObj?.seats || []).filter((s) => s.free);
-  const railFare =
+  const baseRailFare =
     typeof journey?.railFare === 'number'
       ? journey.railFare
       : typeof journey?.fare === 'number'
         ? journey.fare
         : legs.reduce((sum, l) => sum + (l.fare || 0), 0);
+  const railFare = Math.round(
+    legs.reduce((sum, l, idx) => {
+      const legClsId = seatsByLeg[idx]?.classId || classByLeg[idx] || defaultClassId;
+      const mult = classesList.find((c) => c.id === legClsId)?.fareMultiplier ?? 1;
+      return sum + (l.fare || 0) * mult;
+    }, 0) || baseRailFare * currentMultiplier
+  );
 
   return (
     <div className="wrap">
@@ -433,8 +529,23 @@ export default function SeatSelection({ navigate }: { navigate: (to: string) => 
           >
             <h2>Choose a coach</h2>
             <span style={{ fontSize: 13, color: 'var(--text-muted)' }}>
-              {availability.length} coaches · open {activeCoach}
+              {currentClassId} · {availability.length} coaches · open {activeCoach}
             </span>
+          </div>
+
+          <div className="field" style={{ marginBottom: 12 }}>
+            <label htmlFor="class-select">Travel class</label>
+            <select
+              id="class-select"
+              value={currentClassId}
+              onChange={(e) => handleClassChange(e.target.value)}
+            >
+              {classesList.map((cls) => (
+                <option key={cls.id} value={cls.id}>
+                  {cls.id} — {cls.name} ({cls.fareMultiplier}× fare)
+                </option>
+              ))}
+            </select>
           </div>
 
           <img
@@ -477,6 +588,18 @@ export default function SeatSelection({ navigate }: { navigate: (to: string) => 
                   }}
                 >
                   <span style={{ fontWeight: 800, fontSize: 15 }}>{coach.coach}</span>
+                  <span
+                    style={{
+                      fontSize: 10,
+                      fontWeight: 700,
+                      padding: '1px 5px',
+                      borderRadius: 999,
+                      background: isSelectedCoach ? 'rgba(255,255,255,0.22)' : 'var(--teal-soft)',
+                      color: isSelectedCoach ? '#fff' : 'var(--teal-dark)',
+                    }}
+                  >
+                    {currentClassId}
+                  </span>
                   <span style={{ fontSize: 11, opacity: 0.85 }}>
                     {selectedCount > 0 ? `${selectedCount} picked` : `${freeCount} free`}
                   </span>
@@ -529,7 +652,7 @@ export default function SeatSelection({ navigate }: { navigate: (to: string) => 
                 const free = seatInfo ? seatInfo.free : false;
                 const full = `${activeCoach}/${label}`;
                 const chosen = currentSelected.includes(full);
-                const isWindow = letter === 'A' || letter === 'D';
+                const isWindow = windowLetters.includes(letter);
                 return (
                   <button
                     key={full}
@@ -655,10 +778,11 @@ export default function SeatSelection({ navigate }: { navigate: (to: string) => 
           <p style={{ fontSize: 14, marginBottom: 12 }}>
             {currentSelected.length > 0
               ? `${
-                  'AD'.includes(currentSelected[0].slice(-1)) ? 'Window' : 'Aisle'
+                  windowLetters.includes(currentSelected[0].slice(-1)) ? 'Window' : 'Aisle'
                 } seat · `
               : ''}
-            {party} adult{party > 1 ? 's' : ''} · Rail fare {fmtFare(railFare)}
+            {currentClassId} ({currentClassObj?.name}) · {party} adult{party > 1 ? 's' : ''} · Rail fare {fmtFare(railFare)}
+            {currentMultiplier !== 1 ? ` (${currentMultiplier}×)` : ''}
           </p>
 
           <div className="breakdown" style={{ marginBottom: 14 }}>

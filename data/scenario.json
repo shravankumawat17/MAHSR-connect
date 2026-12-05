@@ -280,6 +280,33 @@
     }
   ],
   "defaultService": "H1",
+  "classes": [
+    {
+      "id": "EC",
+      "name": "Executive Chair Car",
+      "formation": ["E1", "E2"],
+      "seatLayout": {
+        "rows": [1, 2, 3, 4, 5],
+        "letters": ["A", "C", "D", "F"],
+        "aisleBetween": ["C", "D"],
+        "windows": ["A", "F"]
+      },
+      "fareMultiplier": 2.0
+    },
+    {
+      "id": "CC",
+      "name": "Chair Car",
+      "formation": ["C1", "C2", "C3", "C4", "C5", "C6", "C7", "C8"],
+      "seatLayout": {
+        "rows": [11, 12, 13, 14, 15, 16, 17, 18],
+        "letters": ["A", "B", "C", "D"],
+        "aisleBetween": ["B", "C"],
+        "windows": ["A", "D"]
+      },
+      "fareMultiplier": 1.0
+    }
+  ],
+  "defaultClass": "CC",
   "formation": [
     "C1",
     "C2",

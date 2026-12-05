@@ -120,6 +120,33 @@ setTimeout(() => {
     check('strict ceiling: H1 excluded', !strictJourneys.find((j) => legsOf(j) === 'H1'), JSON.stringify(strictJourneys.map(legsOf)));
     check('strict ceiling: H2→H3 present', !!strictJourneys.find((j) => legsOf(j) === 'H2->H3'), JSON.stringify(strictJourneys.map(legsOf)));
 
+    // Multi-class EC + CC test
+    const ccSeatsRes = await req('/api/runs/H1/seats?from=BSR&to=ADI&class=CC', 'GET');
+    const ccSeats = JSON.parse(ccSeatsRes.body);
+    check('CC has 8 coaches C1-C8', ccSeats.formation && ccSeats.formation.length === 8 && ccSeats.formation[0] === 'C1' && ccSeats.formation[7] === 'C8');
+    check('CC has 8 rows (11..18)', ccSeats.seatLayout && ccSeats.seatLayout.rows.length === 8);
+
+    const ecSeatsRes = await req('/api/runs/H1/seats?from=BSR&to=ADI&class=EC', 'GET');
+    const ecSeats = JSON.parse(ecSeatsRes.body);
+    check('EC has 2 coaches E1-E2', ecSeats.formation && ecSeats.formation.length === 2 && ecSeats.formation[0] === 'E1' && ecSeats.formation[1] === 'E2');
+    check('EC has 5 rows & A/C/D/F letters', ecSeats.seatLayout && ecSeats.seatLayout.rows.length === 5 && ecSeats.seatLayout.letters.join(',') === 'A,C,D,F');
+
+    const invalidClassRes = await req('/api/runs/H1/seats?from=BSR&to=ADI&class=INVALID', 'GET');
+    check('invalid class returns 400', invalidClassRes.status === 400);
+
+    const ecHoldSeats = [
+      { serviceId: 'H1', segmentIndex: 0, coach: 'E1', seat: '1A', classId: 'EC', from: 'BSR', to: 'SRT', dep: '08:30', arr: '09:40' },
+      { serviceId: 'H1', segmentIndex: 1, coach: 'E1', seat: '1A', classId: 'EC', from: 'SRT', to: 'ADI', dep: '09:43', arr: '11:00' },
+    ];
+    const ecHold = await req('/api/holds', 'POST', { journeyId: 'H1', revision: 1, ownerSession: 'sess-ec', seats: ecHoldSeats, idempotencyKey: 'idem-ec-1' });
+    check('EC hold created', ecHold.status === 200, ecHold.body.slice(0, 80));
+    const ecHoldId = JSON.parse(ecHold.body).holdId;
+    const ecBook = await req('/api/bookings', 'POST', { holdId: ecHoldId, ownerSession: 'sess-ec', passengers: [{ name: 'EC Traveler' }], idempotencyKey: 'bk-ec-1' });
+    check('EC booking created', ecBook.status === 200, ecBook.body.slice(0, 80));
+    const ecTrip = JSON.parse((await req('/api/trips/' + JSON.parse(ecBook.body).bookingId, 'GET')).body);
+    check('EC booking stores classId EC', ecTrip.legs.every((l) => l.classId === 'EC'), JSON.stringify(ecTrip.legs));
+    check('EC booking computes 2x fare (2400)', ecTrip.legs.reduce((a, l) => a + l.fare, 0) === 2400, String(ecTrip.legs.reduce((a, l) => a + l.fare, 0)));
+
     console.log(fails === 0 ? '\nALL BOOKING BACKBONE TESTS PASS' : '\n' + fails + ' BOOKING BACKBONE TESTS FAILED');
     process.exit(fails === 0 ? 0 : 1);
   })().catch(e => { console.error(e); process.exit(1); });

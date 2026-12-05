@@ -40,6 +40,7 @@ interface StoredSeat {
   arr?: string;
   coach: string;
   seat: string;
+  classId?: string;
   segments?: number[];
   fare?: number;
 }
@@ -187,16 +188,26 @@ export default function Review({ navigate }: { navigate: (to: string) => void })
     return [];
   }, [journey, seats]);
 
+  const getClassMultiplier = (clsId?: string) => {
+    const id = clsId || 'CC';
+    const found = scenario?.classes?.find((c) => c.id === id);
+    if (found) return found.fareMultiplier;
+    return id === 'EC' ? 2.0 : 1.0;
+  };
+
   const segmentSeats = useMemo(() => {
     const out: Array<{
       serviceId: string;
       segmentIndex: number;
       coach: string;
       seat: string;
+      classId: string;
       from: string;
       to: string;
       dep: string;
       arr: string;
+      baseFare: number;
+      multiplier: number;
       fare: number;
     }> = [];
 
@@ -207,6 +218,9 @@ export default function Review({ navigate }: { navigate: (to: string) => void })
       const leg = legs[legIdx] || legs.find((l) => l.serviceId === entry.serviceId);
       const svc = scenario?.services?.find((s) => s.id === entry.serviceId);
       const stops = svc?.stops;
+      const entryClassId =
+        entry.classId || (String(entry.coach || '').startsWith('E') ? 'EC' : 'CC');
+      const multiplier = getClassMultiplier(entryClassId);
 
       let segIndices: number[] = [];
       if (Array.isArray(entry.segments) && entry.segments.length > 0) {
@@ -234,16 +248,20 @@ export default function Review({ navigate }: { navigate: (to: string) => void })
       }
 
       for (const seg of segIndices) {
-        const segFare = stops ? (svc?.segmentFares?.[seg] ?? 0) : (entry.fare ?? 0);
+        const baseFare = stops ? (svc?.segmentFares?.[seg] ?? 0) : (entry.fare ?? 0);
+        const segFare = Math.round(baseFare * multiplier);
         out.push({
           serviceId: entry.serviceId,
           segmentIndex: seg,
           coach: entry.coach,
           seat: entry.seat,
+          classId: entryClassId,
           from: stops?.[seg]?.station || entry.from || leg?.from || 'BSR',
           to: stops?.[seg + 1]?.station || entry.to || leg?.to || 'ADI',
           dep: stops?.[seg]?.dep || entry.dep || leg?.dep || '',
           arr: stops?.[seg + 1]?.arr || entry.arr || leg?.arr || '',
+          baseFare,
+          multiplier,
           fare: segFare,
         });
       }
@@ -419,11 +437,26 @@ export default function Review({ navigate }: { navigate: (to: string) => void })
                 (s) => s.serviceId === leg.serviceId && (s.legIndex === undefined || s.legIndex === idx)
               );
               const seatLabels = legSeats.map((s) => `${s.coach}/${s.seat}`).join(', ');
+              const legClass =
+                legSeats[0]?.classId ||
+                (String(legSeats[0]?.coach || '').startsWith('E') ? 'EC' : 'CC');
               return (
                 <div className="breakdown-row" key={`${leg.serviceId}-${idx}`}>
                   <span>
-                    <strong>{leg.serviceId}</strong> · {stationName(leg.from)} → {stationName(leg.to)}{' '}
-                    ({leg.dep}–{leg.arr})
+                    <strong>{leg.serviceId}</strong>{' '}
+                    <span
+                      className="chip"
+                      style={{
+                        fontSize: 11,
+                        padding: '1px 7px',
+                        background: legClass === 'EC' ? 'var(--amber-soft)' : 'var(--teal-soft)',
+                        borderColor: legClass === 'EC' ? '#d9a441' : '#b7dfdd',
+                        color: legClass === 'EC' ? '#6b4c05' : 'var(--teal-dark)',
+                      }}
+                    >
+                      {legClass}
+                    </span>{' '}
+                    · {stationName(leg.from)} → {stationName(leg.to)} ({leg.dep}–{leg.arr})
                   </span>
                   <strong style={{ color: 'var(--teal)' }}>{seatLabels || '—'}</strong>
                 </div>
@@ -550,13 +583,17 @@ export default function Review({ navigate }: { navigate: (to: string) => void })
                 (s) => s.serviceId === leg.serviceId && (s.legIndex === undefined || s.legIndex === idx)
               );
               const legSegs = segmentSeats.filter((s) => s.serviceId === leg.serviceId);
+              const legBaseTotal = legSegs.reduce((sum, s) => sum + (s.baseFare || 0), 0);
+              const legMult = legSegs[0]?.multiplier ?? 1;
+              const legClass = legSegs[0]?.classId || 'CC';
               const legTotal =
                 legSegs.reduce((sum, s) => sum + (s.fare || 0), 0) ||
                 (leg.fare || 0) * Math.max(1, legSeats.length);
               return (
                 <div className="breakdown-row" key={`fare-${leg.serviceId}-${idx}`}>
                   <span>
-                    {leg.serviceId} ({stationName(leg.from)} → {stationName(leg.to)})
+                    {leg.serviceId} ({stationName(leg.from)} → {stationName(leg.to)}) · {legClass}
+                    {legBaseTotal > 0 ? ` (${fmtFare(legBaseTotal)} × ${legMult})` : ''}
                   </span>
                   <span className="tabular">{fmtFare(legTotal)}</span>
                 </div>

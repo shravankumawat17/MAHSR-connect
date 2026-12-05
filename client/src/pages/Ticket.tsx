@@ -40,6 +40,7 @@ interface GroupedLeg {
   dep: string;
   arr: string;
   seats: string[];
+  classId: string;
   fare: number;
 }
 
@@ -49,6 +50,8 @@ function groupBoardingLegs(legs: BookingLeg[]): GroupedLeg[] {
     const from = leg.fromStation || leg.from || '';
     const to = leg.toStation || leg.to || '';
     const seatLabel = `${leg.coach}/${leg.seat}`;
+    const legClass =
+      leg.classId || (String(leg.coach || '').startsWith('E') ? 'EC' : 'CC');
     const last = groups[groups.length - 1];
     if (last && last.serviceId === leg.serviceId) {
       if (to) last.to = to;
@@ -63,6 +66,7 @@ function groupBoardingLegs(legs: BookingLeg[]): GroupedLeg[] {
         dep: leg.dep || '',
         arr: leg.arr || '',
         seats: [seatLabel],
+        classId: legClass,
         fare: leg.fare || 0,
       });
     }
@@ -199,8 +203,20 @@ export default function Ticket({ id, navigate }: { id: string; navigate: (to: st
             {groupedLegs.map((gl, i) => (
               <div className="breakdown-row" key={`${gl.serviceId}-${i}`}>
                 <span>
-                  <strong>{gl.serviceId}</strong> · {stationName(gl.from)} → {stationName(gl.to)} (
-                  {gl.dep}–{gl.arr})
+                  <strong>{gl.serviceId}</strong>{' '}
+                  <span
+                    className="chip"
+                    style={{
+                      fontSize: 11,
+                      padding: '1px 7px',
+                      background: gl.classId === 'EC' ? 'var(--amber-soft)' : 'var(--teal-soft)',
+                      borderColor: gl.classId === 'EC' ? '#d9a441' : '#b7dfdd',
+                      color: gl.classId === 'EC' ? '#6b4c05' : 'var(--teal-dark)',
+                    }}
+                  >
+                    {gl.classId}
+                  </span>{' '}
+                  · {stationName(gl.from)} → {stationName(gl.to)} ({gl.dep}–{gl.arr})
                 </span>
                 <strong style={{ color: 'var(--teal)' }}>{gl.seats.join(', ')}</strong>
               </div>

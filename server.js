@@ -137,8 +137,8 @@ function buildEdges() {
 const EDGES = buildEdges();
 
 // ---- seat map helpers ----
-function coachSeats(coach) {
-  const layout = provider.getSeatLayout();
+function coachSeats(coach, classId) {
+  const layout = provider.getSeatLayout(classId);
   const seats = [];
   for (const row of layout.rows) {
     for (const letter of layout.letters) {
@@ -146,6 +146,12 @@ function coachSeats(coach) {
     }
   }
   return seats;
+}
+
+function resolveSeatClassId(seatSpec) {
+  if (seatSpec && seatSpec.classId) return String(seatSpec.classId);
+  if (seatSpec && String(seatSpec.coach || '').startsWith('E')) return 'EC';
+  return provider.getDefaultClass();
 }
 
 // ---- database setup ----
@@ -168,7 +174,7 @@ function createTables() {
       PRIMARY KEY (serviceId, segmentIndex)
     );
     CREATE TABLE IF NOT EXISTS seat_occupancy (
-      date TEXT, runId TEXT, segmentIndex INTEGER, coach TEXT, seat TEXT,
+      date TEXT, runId TEXT, segmentIndex INTEGER, classId TEXT DEFAULT 'CC', coach TEXT, seat TEXT,
       holdId TEXT, expiresAt INTEGER, bookingId TEXT,
       PRIMARY KEY (date, runId, segmentIndex, coach, seat)
     );
@@ -182,7 +188,7 @@ function createTables() {
     );
     CREATE TABLE IF NOT EXISTS booking_legs (
       bookingId TEXT, legIndex INTEGER, serviceId TEXT, fromStation TEXT, toStation TEXT,
-      dep TEXT, arr TEXT, coach TEXT, seat TEXT, fare INTEGER, platform INTEGER, zone TEXT
+      dep TEXT, arr TEXT, coach TEXT, seat TEXT, fare INTEGER, platform INTEGER, zone TEXT, classId TEXT DEFAULT 'CC'
     );
     CREATE TABLE IF NOT EXISTS trip_state (
       tripId TEXT PRIMARY KEY, platform INTEGER, previousPlatform INTEGER, zone TEXT,
@@ -214,21 +220,24 @@ async function openDb() {
   db = new SQL.Database(existing);
   createTables();
 
-  // Migrate legacy schema if seat_occupancy lacks `date` column
+  // Migrate legacy schema if seat_occupancy lacks `date` or `classId` column
   const cols = dbAll('PRAGMA table_info(seat_occupancy)').map((c) => c.name);
-  if (!cols.includes('date')) {
+  if (!cols.includes('date') || !cols.includes('classId')) {
     const tables = ['stations', 'services', 'service_stops', 'segment_fares', 'seat_occupancy', 'holds', 'bookings', 'booking_legs', 'trip_state', 'alerts', 'demo_state', 'meta'];
     for (const t of tables) db.exec(`DROP TABLE IF EXISTS ${t}`);
     createTables();
   }
 
-  // Migrate booking_legs if it lacks `platform` or `zone` columns
+  // Migrate booking_legs if it lacks `platform`, `zone`, or `classId` columns
   const legCols = dbAll('PRAGMA table_info(booking_legs)').map((c) => c.name);
   if (!legCols.includes('platform')) {
     db.exec('ALTER TABLE booking_legs ADD COLUMN platform INTEGER');
   }
   if (!legCols.includes('zone')) {
     db.exec('ALTER TABLE booking_legs ADD COLUMN zone TEXT');
+  }
+  if (!legCols.includes('classId')) {
+    db.exec("ALTER TABLE booking_legs ADD COLUMN classId TEXT DEFAULT 'CC'");
   }
 
   seedIfEmpty();
@@ -243,20 +252,23 @@ function ensureDateSeeded(database, date) {
   if (hasRows) return true;
 
   const insSvc = database.prepare('INSERT OR IGNORE INTO services (id, railType, date, equipmentId, formation, runRevision) VALUES (?,?,?,?,?,?)');
-  const insSeat = database.prepare('INSERT OR IGNORE INTO seat_occupancy (date, runId, segmentIndex, coach, seat, holdId, expiresAt, bookingId) VALUES (?,?,?,?,?,NULL,NULL,?)');
-  const formation = provider.getFormation();
-  const formationJson = JSON.stringify(formation);
+  const insSeat = database.prepare('INSERT OR IGNORE INTO seat_occupancy (date, runId, segmentIndex, classId, coach, seat, holdId, expiresAt, bookingId) VALUES (?,?,?,?,?,?,NULL,NULL,?)');
+  const classes = provider.getClasses();
+  const defaultFormation = provider.getFormation(provider.getDefaultClass());
+  const formationJson = JSON.stringify(defaultFormation);
 
   for (const svc of provider.getServices()) {
     insSvc.run([svc.id, svc.railType, date, 'EQ-' + svc.id, formationJson, 1]);
     const numSegments = Math.max(0, svc.stops.length - 1);
     for (let seg = 0; seg < numSegments; seg++) {
-      const freeSet = provider.getDeterministicFreeSeats(date, svc.id, seg);
-      for (const coach of formation) {
-        for (const s of coachSeats(coach)) {
-          const key = `${coach}/${s.label}`;
-          const bookingId = freeSet.has(key) ? null : 'seed_booked';
-          insSeat.run([date, svc.id, seg, coach, s.label, bookingId]);
+      for (const cls of classes) {
+        const freeSet = provider.getDeterministicFreeSeats(date, svc.id, seg, cls.id);
+        for (const coach of cls.formation) {
+          for (const s of coachSeats(coach, cls.id)) {
+            const key = `${coach}/${s.label}`;
+            const bookingId = freeSet.has(key) ? null : 'seed_booked';
+            insSeat.run([date, svc.id, seg, cls.id, coach, s.label, bookingId]);
+          }
         }
       }
     }
@@ -604,10 +616,10 @@ function journeyDurationMin(legs) {
   return end - start;
 }
 
-function freeSeatCount(date, runId, segmentIndex, now) {
+function freeSeatCount(date, runId, segmentIndex, now, classId = provider.getDefaultClass()) {
   const row = dbGet(
-    'SELECT COUNT(*) AS c FROM seat_occupancy WHERE date=? AND runId=? AND segmentIndex=? AND bookingId IS NULL AND (holdId IS NULL OR expiresAt IS NULL OR expiresAt <= ?)',
-    [date, runId, segmentIndex, now]
+    'SELECT COUNT(*) AS c FROM seat_occupancy WHERE date=? AND runId=? AND segmentIndex=? AND classId=? AND bookingId IS NULL AND (holdId IS NULL OR expiresAt IS NULL OR expiresAt <= ?)',
+    [date, runId, segmentIndex, classId, now]
   );
   return (row && row.c) || 0;
 }
@@ -1005,6 +1017,11 @@ app.get('/api/runs/:id/seats', (req, res) => {
   try {
     const { id } = req.params;
     const { from, to, date = DEMO_DATE } = req.query;
+    const requestedClass = req.query.class ? String(req.query.class) : provider.getDefaultClass();
+    const cls = provider.getClass(requestedClass);
+    if (!cls) {
+      return res.status(400).json({ error: `invalid class; expected ${provider.getClasses().map((c) => c.id).join(' or ')}` });
+    }
     if (!provider.isValidDateInWindow(date)) {
       return res.status(400).json({ error: `invalid date; expected YYYY-MM-DD in ${provider.CALENDAR_START}..${provider.CALENDAR_END}` });
     }
@@ -1019,8 +1036,8 @@ app.get('/api/runs/:id/seats', (req, res) => {
     }
     const segments = [];
     for (let seg = fromIdx; seg < toIdx; seg++) segments.push(seg);
-    const formationList = provider.getFormation();
-    const seatLayout = provider.getSeatLayout();
+    const formationList = cls.formation;
+    const seatLayout = cls.seatLayout;
     const now = Date.now();
     const availability = [];
     for (const coach of formationList) {
@@ -1053,7 +1070,19 @@ app.get('/api/runs/:id/seats', (req, res) => {
       }
       availability.push({ coach, seats: coachSeatList });
     }
-    res.json({ runId: id, date, from, to, segments, formation: formationList, seatLayout, availability });
+    res.json({
+      runId: id,
+      date,
+      classId: cls.id,
+      className: cls.name,
+      fareMultiplier: cls.fareMultiplier,
+      from,
+      to,
+      segments,
+      formation: formationList,
+      seatLayout,
+      availability,
+    });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -1095,9 +1124,18 @@ app.post('/api/holds', (req, res) => {
 
     let success = true;
     let holdErr = '';
+    const normalizedSeats = seats.map((s) => ({
+      ...s,
+      classId: resolveSeatClassId(s),
+    }));
+    for (const s of normalizedSeats) {
+      if (!provider.getClass(s.classId)) {
+        return res.status(400).json({ error: 'invalid class: ' + s.classId });
+      }
+    }
     try {
       transaction(() => {
-        for (const s of seats) {
+        for (const s of normalizedSeats) {
           const occ = dbGet(
             'SELECT bookingId, holdId, expiresAt FROM seat_occupancy WHERE date=? AND runId=? AND segmentIndex=? AND coach=? AND seat=?',
             [date, s.serviceId, s.segmentIndex, s.coach, s.seat]
@@ -1109,14 +1147,14 @@ app.post('/api/holds', (req, res) => {
             throw new Error('conflict: ' + s.serviceId + ' ' + s.coach + '/' + s.seat);
           }
         }
-        for (const s of seats) {
+        for (const s of normalizedSeats) {
           db.prepare(
             'UPDATE seat_occupancy SET holdId=?, expiresAt=?, bookingId=NULL WHERE date=? AND runId=? AND segmentIndex=? AND coach=? AND seat=?'
           ).run([holdId, expiresAt, date, s.serviceId, s.segmentIndex, s.coach, s.seat]);
         }
         db.prepare(
           'INSERT OR REPLACE INTO holds (id, date, ownerSession, journeyId, revision, seats, expiresAt, createdAt, idempotencyKey) VALUES (?,?,?,?,?,?,?,?,?)'
-        ).run([holdId, date, ownerSession, journeyId, revision, JSON.stringify(seats), expiresAt, now, idempotencyKey]);
+        ).run([holdId, date, ownerSession, journeyId, revision, JSON.stringify(normalizedSeats), expiresAt, now, idempotencyKey]);
         return true;
       });
     } catch (err) {
@@ -1213,9 +1251,13 @@ app.post('/api/bookings', (req, res) => {
         const initPlatform = provider.getInitialPlatform();
         let li = 0;
         for (const s of seats) {
+          const seatClassId = resolveSeatClassId(s);
+          const cls = provider.getClass(seatClassId);
+          if (!cls) throw new Error('invalid class: ' + seatClassId);
+          const legFare = Math.round(segFare(s.serviceId, s.segmentIndex) * (cls.fareMultiplier || 1));
           const legZone = defaultZoneForService(s.serviceId, s.coach);
           db.prepare(
-            'INSERT INTO booking_legs (bookingId, legIndex, serviceId, fromStation, toStation, dep, arr, coach, seat, fare, platform, zone) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)'
+            'INSERT INTO booking_legs (bookingId, legIndex, serviceId, fromStation, toStation, dep, arr, coach, seat, fare, platform, zone, classId) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)'
           ).run([
             bookingId,
             li++,
@@ -1226,9 +1268,10 @@ app.post('/api/bookings', (req, res) => {
             s.arr,
             s.coach,
             s.seat,
-            segFare(s.serviceId, s.segmentIndex),
+            legFare,
             initPlatform,
             legZone,
+            cls.id,
           ]);
         }
 
@@ -1263,8 +1306,11 @@ app.post('/api/admin/release-expired-holds', (req, res) => {
 function zoneForCoachOnPlatform(serviceId, coachId, platform) {
   if (!serviceId || !coachId) return 'D';
   const pf = provider.getPlatformZoneOrder()[String(platform)] || [];
-  const idx = provider.getFormation().indexOf(coachId);
-  return pf[idx] != null ? pf[idx] : 'D';
+  if (pf.length === 0) return 'D';
+  const clsId = String(coachId).startsWith('E') ? 'EC' : 'CC';
+  const formation = provider.getFormation(clsId);
+  const idx = formation.indexOf(coachId);
+  return idx >= 0 ? pf[idx % pf.length] : 'D';
 }
 function defaultZoneForService(serviceId, coachId) {
   return zoneForCoachOnPlatform(serviceId, coachId, provider.getInitialPlatform());
