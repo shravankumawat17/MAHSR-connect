@@ -1,5 +1,7 @@
 # Asset register and UI acceptance
 visuals/ contains the seven original generated concepts from this project: search, compare, choose seat, feeder directions, boarding, on-board and pickup. Use as visual references. The sample street names, layouts, train shapes and station codes in those PNGs are illustrative. No verified station photograph or licensed floor plan has been supplied.
+
+`client/public/art/mahsr-corridor-editorial.webp` is an illustrative planner image created with OpenAI ImageGen and exported to WebP for local delivery. Its prompt describes a photorealistic, unbranded white high-speed train with a cobalt stripe on a viaduct over Maharashtra fields, framed for desktop and mobile crops.
 icons.svg contains twelve original outline symbols created for the kit. Copy into the app's local public directory. For example, use a 20×20 decorative SVG with aria-hidden=true and a use element whose href is /icons.svg#ticket, alongside visible text. For meaningful icon-only buttons, put the accessible name on the button.
 ui-reference/ contains original HTML, CSS and schematic SVG for the boarding screen. Open index.html locally; its platform-change button updates the heading, map, route text and live announcement. It is a design reference, with canonical application behaviour defined in contracts.md.
 ## UI implementation loop

@@ -80,6 +80,12 @@ export default function Ticket({ id, navigate }: { id: string; navigate: (to: st
   const [qr, setQr] = useState<string | null>(null);
   const [qrPayload, setQrPayload] = useState<string>('');
   const [verifyState, setVerifyState] = useState<{ valid: boolean; verifiedAt?: number; error?: string } | null>(null);
+  const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
+
+  const showToast = (message: string, type: 'success' | 'error') => {
+    setToast({ message, type });
+    setTimeout(() => setToast(null), 4000);
+  };
   const [verifying, setVerifying] = useState(false);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState('');

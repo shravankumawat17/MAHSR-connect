@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useApp } from '../context/AppContext';
+import './travel.css';
 import Alerts from '../components/Alerts';
 import RouteMap from '../components/RouteMap';
 import type { BookingLeg, Scenario } from '../types/api';
@@ -311,18 +312,13 @@ export default function MyTrip({ id, navigate }: { id?: string; navigate: (to: s
 
   if (!resolvedTripId) {
     return (
-      <div className="card">
-        <div className="section">
-          <div>
-            <div className="eyebrow">My Trip</div>
-            <h2>No active trip yet</h2>
-          </div>
-        </div>
-        <div className="card-body empty">
+      <section className="travel-panel travel-empty" aria-labelledby="no-trip">
+        <h1 id="no-trip">No active trip yet</h1>
+        <div>
           <p style={{ marginBottom: 18 }}>
             Find a train and book a seat to see live platform, coach, and onward guidance here.
           </p>
-          <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap' }}>
+          <div className="travel-cluster">
             <button className="btn" onClick={() => navigate('/search')}>
               Find a train
             </button>
@@ -331,7 +327,7 @@ export default function MyTrip({ id, navigate }: { id?: string; navigate: (to: s
             </button>
           </div>
         </div>
-      </div>
+      </section>
     );
   }
 
@@ -369,15 +365,21 @@ export default function MyTrip({ id, navigate }: { id?: string; navigate: (to: s
       : 'Arrived at Ahmedabad';
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-      {/* Primary Progressive Hero Card */}
-      <section className="card" aria-label="Current journey instruction">
-        <div className="section">
+    <div className="travel-page">
+      <ol className="travel-stages" aria-label="Journey stages">
+        {([
+          ['home', 'To the station'],
+          ['station', 'Boarding'],
+          ['onboard', 'On board'],
+          ['arrival', 'Arrival'],
+        ] as const).map(([key, label]) => (
+          <li key={key} aria-current={key === phase ? 'step' : undefined}>{label}</li>
+        ))}
+      </ol>
+      <section className="travel-section" aria-label="Current journey instruction">
+        <div className="travel-sign">
           <div>
-            <div className="eyebrow">
-              {trip.date} · {stageLabel} · Sample journey
-            </div>
-            <h1 style={{ marginBottom: 4 }}>
+            <h1>
               {phase === 'home' && `Leave by ${leaveByTime}`}
               {phase === 'station' &&
                 (lang === 'en'
@@ -396,11 +398,32 @@ export default function MyTrip({ id, navigate }: { id?: string; navigate: (to: s
                   scenario?.arrival?.pickup || 'Bay B'
                 }`}
             </h1>
-            <p className="route tabular">
+            <p className="travel-sign-context">{stageLabel} · {trip.date} · Sample journey</p>
+            <p className="travel-sign-route tabular">
               {uniqueLegs.map((l) => `${l.serviceId} (${STOPS[l.fromStation || 'BSR'] || l.fromStation} ${l.dep} → ${STOPS[l.toStation || 'ADI'] || l.toStation} ${l.arr})`).join(' · ')}
             </p>
           </div>
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <div className="travel-sign-actions">
+            {phase === 'onboard' && (
+              <button type="button" className="btn" onClick={() => navigate(`/onboard/${resolvedTripId}`)}>
+                Open Onboard view
+              </button>
+            )}
+            {phase === 'arrival' && (
+              <button type="button" className="btn" onClick={() => navigate(`/arrival/${resolvedTripId}`)}>
+                Open Arrival &amp; onward
+              </button>
+            )}
+            <button
+              type="button"
+              className={phase === 'home' || phase === 'station' ? 'btn' : 'btn-outline'}
+              onClick={() => navigate(`/station/${resolvedTripId}`)}
+            >
+              {t('trip.stationMapBtn')}
+            </button>
+            <button type="button" className="btn-outline" onClick={() => navigate(`/ticket/${resolvedTripId}`)}>
+              {t('trip.openTicketBtn')}
+            </button>
             <button
               type="button"
               className={speaking ? 'btn' : 'btn-ghost'}
@@ -411,7 +434,7 @@ export default function MyTrip({ id, navigate }: { id?: string; navigate: (to: s
           </div>
         </div>
 
-        <div className="card-body">
+        <div className="travel-body">
           {/* Superseded Platform Banner */}
           {previousPlatform != null && previousPlatform !== platform && (
             <div className="status warn" role="status" style={{ marginTop: 0, marginBottom: 16 }}>
@@ -433,12 +456,12 @@ export default function MyTrip({ id, navigate }: { id?: string; navigate: (to: s
 
           {/* Phase-specific primary guidance */}
           {phase === 'home' && (
-            <div className="grid" style={{ margin: '0 0 16px' }}>
+            <div className="travel-columns travel-columns--trip">
               <div className="breakdown" style={{ marginBottom: 0 }}>
-                <div className="eyebrow">Home to Boisar station</div>
-                <h2 style={{ marginBottom: 6 }}>
+                <h2>
                   {firstMile?.bus?.name || 'Local B1'} at {recommendedBus?.[0] || '07:57'}
                 </h2>
+                <p className="travel-subheading">Feeder to Boisar station</p>
                 <p style={{ marginBottom: 12 }}>
                   Walk {busWalk} min to stop ({busBuffer} min buffer) · Arrives East entrance{' '}
                   <strong className="tabular">{recommendedBus?.[1] || '08:12'}</strong> · Fare{' '}
@@ -451,7 +474,7 @@ export default function MyTrip({ id, navigate }: { id?: string; navigate: (to: s
               </div>
 
               <div className="breakdown" style={{ marginBottom: 0 }}>
-                <div className="eyebrow">First-mile alternatives</div>
+                <h2>Other ways to the station</h2>
                 <div className="breakdown-row">
                   <span>Earlier feeder ({firstMile?.bus?.name || 'Local B1'})</span>
                   <span className="tabular">
@@ -484,7 +507,7 @@ export default function MyTrip({ id, navigate }: { id?: string; navigate: (to: s
 
           {phase === 'station' && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-              <div className="grid" style={{ margin: 0 }}>
+              <div className="travel-columns travel-columns--trip">
                 <div className="breakdown" style={{ marginBottom: 0 }}>
                   <div className="eyebrow">Step-free station route</div>
                   {liftClosed ? (
@@ -680,63 +703,20 @@ export default function MyTrip({ id, navigate }: { id?: string; navigate: (to: s
               </div>
             </div>
           )}
-
-          {/* One-tap navigation links */}
-          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 18 }}>
-            <button
-              type="button"
-              className="btn"
-              onClick={() => navigate(`/station/${resolvedTripId}`)}
-            >
-              {t('trip.stationMapBtn')}
-            </button>
-            <button
-              type="button"
-              className="btn-outline"
-              onClick={() => navigate(`/ticket/${resolvedTripId}`)}
-            >
-              {t('trip.openTicketBtn')}
-            </button>
-            {phase === 'onboard' && (
-              <button
-                type="button"
-                className="btn-ghost"
-                onClick={() => navigate(`/onboard/${resolvedTripId}`)}
-              >
-                Open Onboard view
-              </button>
-            )}
-            {phase === 'arrival' && (
-              <button
-                type="button"
-                className="btn-ghost"
-                onClick={() => navigate(`/arrival/${resolvedTripId}`)}
-              >
-                Open Arrival &amp; onward
-              </button>
-            )}
-          </div>
         </div>
       </section>
 
       {/* Alerts & Live Corridor Map */}
       <Alerts tripId={resolvedTripId} />
 
-      <section className="card" aria-label="Corridor map">
-        <div className="section">
-          <div>
-            <div className="eyebrow">Corridor overview</div>
-            <h2 style={{ marginBottom: 0 }}>Boisar → Surat → Ahmedabad</h2>
-          </div>
-        </div>
-        <div className="card-body">
-          <RouteMap
-            legs={routeLegsForMap}
-            delayMinutes={delayMinutes}
-            interactive={true}
-            showDeviceOption={true}
-          />
-        </div>
+      <section className="travel-panel travel-corridor" aria-labelledby="trip-corridor">
+        <h2 id="trip-corridor">Rail corridor</h2>
+        <RouteMap
+          legs={routeLegsForMap}
+          delayMinutes={delayMinutes}
+          interactive={true}
+          showDeviceOption={true}
+        />
       </section>
     </div>
   );

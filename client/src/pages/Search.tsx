@@ -191,6 +191,8 @@ export default function Search({ navigate }: { navigate: (to: string) => void })
       firstMile,
       lastMile,
     });
+    const sort = new URLSearchParams(window.location.search).get('sort');
+    if (sort) sp.set('sort', sort);
     if (budget.trim()) {
       if (budgetMode === 'soft') {
         sp.set('budgetTarget', budget.trim());
@@ -251,18 +253,18 @@ export default function Search({ navigate }: { navigate: (to: string) => void })
   };
 
   const stopRefs = useRef<Record<string, HTMLButtonElement | null>>({});
-  const isFirstDateRender = useRef(true);
-
-  useEffect(() => {
-    if (isFirstDateRender.current) {
-      isFirstDateRender.current = false;
-      return;
-    }
+  const scrollToDate = (date: string) => {
     const el = stopRefs.current[date];
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
-    }
-  }, [date]);
+    const track = el?.closest('.date-track-scroll');
+    if (!el || !track || !track.clientWidth) return;
+    const left = el.getBoundingClientRect().left - track.getBoundingClientRect().left;
+    track.scrollTo({
+      left: track.scrollLeft + left - (track.clientWidth - el.offsetWidth) / 2,
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+    });
+  };
+
+  useEffect(() => scrollToDate(date), [date]);
 
   const activeDateIndex = Math.max(
     0,
@@ -276,174 +278,14 @@ export default function Search({ navigate }: { navigate: (to: string) => void })
 
   return (
     <section className="search-cover" aria-label="Find a train">
-      <style>{`
-        .search-cover {
-          position: relative;
-          min-height: calc(100svh - 73px);
-          background-color: #dce7e4;
-          background-image: url('/art/corridor.png');
-          background-size: cover;
-          background-position: right 22%;
-          background-repeat: no-repeat;
-          display: flex;
-          align-items: center;
-          padding: 24px clamp(16px, 4vw, 48px) 56px;
-        }
-        .search-cover::before {
-          content: '';
-          position: absolute;
-          inset: 0;
-          pointer-events: none;
-          z-index: 0;
-          background:
-            linear-gradient(180deg, rgba(19, 39, 68, 0) 68%, rgba(19, 39, 68, 0.22) 100%),
-            linear-gradient(95deg, rgba(19, 39, 68, 0.26) 0%, rgba(19, 39, 68, 0.08) 48%, rgba(19, 39, 68, 0) 78%);
-        }
-        .search-wrap {
-          position: relative;
-          z-index: 1;
-          width: min(1280px, 100%);
-          margin: 0 auto;
-          display: flex;
-          flex-direction: column;
-          align-items: flex-start;
-          gap: 12px;
-        }
-        .search-phone-art {
-          display: none;
-          position: relative;
-          width: 100%;
-          height: 192px;
-          background-image: url('/art/corridor.png');
-          background-size: cover;
-          background-position: 65% 65%;
-          background-repeat: no-repeat;
-          border-radius: 16px;
-          border: 1px solid rgba(255, 255, 255, 0.85);
-          box-shadow: 0 10px 28px rgba(19, 39, 68, 0.12);
-          overflow: hidden;
-        }
-        .search-phone-art::after {
-          content: '';
-          position: absolute;
-          inset: 0;
-          pointer-events: none;
-          background: linear-gradient(180deg, rgba(19, 39, 68, 0) 52%, rgba(250, 248, 243, 0.9) 100%);
-        }
-        .search-panel {
-          width: 100%;
-          max-width: 480px;
-          min-width: 0;
-          background: #ffffff;
-          border: 1px solid rgba(255, 255, 255, 0.9);
-          border-radius: var(--radius);
-          box-shadow: 0 24px 60px rgba(19, 39, 68, 0.22), 0 2px 8px rgba(19, 39, 68, 0.08);
-          padding: 20px 22px;
-        }
-        .search-caption {
-          position: absolute;
-          right: clamp(16px, 4vw, 48px);
-          bottom: 18px;
-          z-index: 1;
-          font-size: 12px;
-          font-weight: 600;
-          letter-spacing: 0.01em;
-          color: #132744;
-          background: rgba(255, 255, 255, 0.78);
-          backdrop-filter: blur(12px);
-          -webkit-backdrop-filter: blur(12px);
-          padding: 6px 14px;
-          border-radius: 999px;
-          border: 1px solid rgba(255, 255, 255, 0.65);
-          box-shadow: 0 4px 16px rgba(19, 39, 68, 0.12);
-        }
-        .seg-group {
-          display: grid;
-          grid-template-columns: repeat(3, minmax(0, 1fr));
-          gap: 6px;
-        }
-        .seg-btn {
-          min-height: var(--touch);
-          padding: 8px 10px;
-          border: 1px solid var(--border-strong);
-          border-radius: var(--radius-sm);
-          background: #fff;
-          color: var(--text);
-          font-size: 13.5px;
-          font-weight: 600;
-          text-align: center;
-          line-height: 1.25;
-        }
-        .seg-btn[aria-pressed="true"] {
-          background: var(--teal-soft);
-          border-color: var(--teal);
-          color: var(--teal-dark);
-          font-weight: 700;
-        }
-        .search-prefs {
-          border: 1px solid var(--border);
-          border-radius: var(--radius-sm);
-          padding: 10px 12px;
-          background: var(--bg);
-        }
-        .search-prefs summary {
-          cursor: pointer;
-          font-size: 13.5px;
-          font-weight: 650;
-          color: var(--teal-dark);
-          min-height: 28px;
-          display: flex;
-          align-items: center;
-        }
-        @media (max-width: 720px) {
-          .search-cover {
-            background-image: none;
-            background-color: var(--bg);
-            min-height: auto;
-            padding: 14px 12px 24px;
-            display: block;
-          }
-          .search-cover::before {
-            display: none;
-          }
-          .search-phone-art {
-            display: block;
-          }
-          .search-panel {
-            max-width: 100%;
-            padding: 18px 16px;
-            border: 1px solid var(--border);
-            box-shadow: var(--shadow);
-          }
-          .search-caption {
-            position: static;
-            display: inline-block;
-            margin-top: 12px;
-            margin-left: 0;
-            background: rgba(255, 255, 255, 0.88);
-            border: 1px solid var(--border);
-            box-shadow: none;
-          }
-        }
-      `}</style>
-
       <div className="search-wrap">
-        <div
-          role="img"
-          aria-label="Illustrative Mumbai–Ahmedabad high-speed rail corridor"
-          className="search-phone-art"
-        />
-
+        <header className="search-intro">
+          <h1>{t('search.title')}</h1>
+          <p>{t('search.subtitle')}</p>
+        </header>
         <div className="search-panel">
-          <div className="eyebrow">{t('search.eyebrow')}</div>
-          <h1 style={{ fontSize: 'clamp(22px, 2.6vw, 30px)', marginBottom: 2 }}>{t('search.title')}</h1>
-          <p style={{ fontSize: 13.5, marginBottom: 12 }}>
-            {t('search.subtitle')}
-          </p>
-
-          <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            {/* Route */}
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr auto 1fr', gap: 8, alignItems: 'end' }}>
+          <form onSubmit={handleSubmit} className="search-form">
+            <div className="search-route-fields">
               <div className="field" style={{ marginBottom: 0 }}>
                 <label htmlFor="search-from">{t('search.from')}</label>
                 <select id="search-from" value={from} onChange={(e) => setFrom(e.target.value)}>
@@ -462,7 +304,9 @@ export default function Search({ navigate }: { navigate: (to: string) => void })
                 title="Swap origin and destination"
                 style={{ padding: '0 10px', minWidth: 44 }}
               >
-                ⇄
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M4 8h16m-4-4 4 4-4 4M20 16H4m4-4-4 4 4 4" />
+                </svg>
               </button>
               <div className="field" style={{ marginBottom: 0 }}>
                 <label htmlFor="search-to">{t('search.to')}</label>
@@ -499,11 +343,36 @@ export default function Search({ navigate }: { navigate: (to: string) => void })
               </div>
             )}
 
-            {/* 2-Month Scrollable Dates (61 days) — Animated Bullet-Train Track */}
-            <div style={{ minWidth: 0 }}>
-              <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 6 }}>
-                {t('search.date')}
+            <div className="search-date-fields">
+              <div className="field" style={{ marginBottom: 0 }}>
+                <label htmlFor="search-date">{t('search.date')}</label>
+                <input
+                  id="search-date"
+                  type="date"
+                  min={MIN_DATE}
+                  max={MAX_DATE}
+                  value={date}
+                  onChange={(e) => {
+                    const value = e.target.value;
+                    if (OPERATING_DATES.some((day) => day.value === value)) setDate(value);
+                  }}
+                />
               </div>
+              <div className="field" style={{ marginBottom: 0 }}>
+                <label htmlFor="search-party">{t('search.travellers')}</label>
+                <select id="search-party" value={party} onChange={(e) => setParty(e.target.value)}>
+                  {[1, 2, 3, 4, 5, 6].map((n) => (
+                    <option key={n} value={String(n)}>
+                      {n} adult{n > 1 ? 's' : ''}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+            <details className="search-date-track" onToggle={(e) => {
+              if (e.currentTarget.open) scrollToDate(date);
+            }}>
+              <summary>{t('search.browseDateTrack')}</summary>
               <div className="date-track-picker" role="group" aria-label="Travel date">
                 <div className="date-quick-bar">
                   <div className="date-month-pills" role="group" aria-label="Quick date range">
@@ -533,20 +402,6 @@ export default function Search({ navigate }: { navigate: (to: string) => void })
                     </button>
                   </div>
                   <div className="date-quick-actions">
-                    <input
-                      type="date"
-                      className="date-jump-input"
-                      min={MIN_DATE}
-                      max={MAX_DATE}
-                      value={date}
-                      aria-label="Jump to travel date"
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        if (val && OPERATING_DATES.some((d) => d.value === val)) {
-                          setDate(val);
-                        }
-                      }}
-                    />
                     <button
                       type="button"
                       className="date-step-btn"
@@ -582,6 +437,10 @@ export default function Search({ navigate }: { navigate: (to: string) => void })
                       max={OPERATING_DATES.length - 1}
                       step={1}
                       value={activeDateIndex}
+                      role="slider"
+                      aria-valuemin={0}
+                      aria-valuemax={OPERATING_DATES.length - 1}
+                      aria-valuenow={activeDateIndex}
                       aria-label="Slide bullet train to pick travel date"
                       aria-valuetext={`${activeDateObj.dayName}, ${activeDateObj.dayMonth}`}
                       className="date-range-slider"
@@ -589,6 +448,13 @@ export default function Search({ navigate }: { navigate: (to: string) => void })
                         const idx = Number(e.target.value);
                         const target = OPERATING_DATES[idx];
                         if (target) setDate(target.value);
+                      }}
+                      onKeyDown={(e) => {
+                        const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+                        if (!step) return;
+                        e.preventDefault();
+                        const next = Math.min(Math.max(activeDateIndex + step, 0), OPERATING_DATES.length - 1);
+                        setDate(OPERATING_DATES[next].value);
                       }}
                     />
                     <div className="date-rail-thumb-badge" aria-hidden="true">
@@ -654,7 +520,7 @@ export default function Search({ navigate }: { navigate: (to: string) => void })
                   </div>
                 </div>
               </div>
-            </div>
+            </details>
 
             {/* Segmented Rail Mode */}
             <div>
@@ -685,73 +551,62 @@ export default function Search({ navigate }: { navigate: (to: string) => void })
               </div>
             </div>
 
-            {/* Booking Quota */}
-            <div>
-              <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 6 }}>
-                Quota
-              </div>
-              <div className="quota-group" role="group" aria-label="Booking quota">
-                {QUOTA_OPTIONS.map((q) => (
-                  <button
-                    key={q.value}
-                    type="button"
-                    className="quota-pill"
-                    aria-pressed={quota === q.value}
-                    onClick={() => handleQuotaChange(q.value)}
-                  >
-                    {q.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Start from home & Add onward travel */}
-            <div className="field-row">
-              <div className="field" style={{ marginBottom: 0 }}>
-                <label htmlFor="search-first-mile">{t('search.startFromHome')}</label>
-                <select
-                  id="search-first-mile"
-                  value={firstMile}
-                  onChange={(e) => setFirstMile(e.target.value as 'bus' | 'cab' | 'station')}
-                >
-                  {FIRST_MILE_OPTIONS.map((o) => (
-                    <option key={o.value} value={o.value}>
-                      {o.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="field" style={{ marginBottom: 0 }}>
-                <label htmlFor="search-last-mile">{t('search.onwardTravel')}</label>
-                <select
-                  id="search-last-mile"
-                  value={lastMile}
-                  onChange={(e) => setLastMile(e.target.value as 'bus' | 'cab' | 'none')}
-                >
-                  {LAST_MILE_OPTIONS.map((o) => (
-                    <option key={o.value} value={o.value}>
-                      {o.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            {/* Optional preferences folded */}
             <details className="search-prefs">
-              <summary>Optional preferences (budget, step-free, party)</summary>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 12 }}>
+              <summary>{t('search.preferences')}</summary>
+              <div className="search-prefs-body">
+                {/* Booking Quota */}
+                <div>
+                  <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 6 }}>
+                    Quota
+                  </div>
+                  <div className="quota-group" role="group" aria-label="Booking quota">
+                    {QUOTA_OPTIONS.map((q) => (
+                      <button
+                        key={q.value}
+                        type="button"
+                        className="quota-pill"
+                        aria-pressed={quota === q.value}
+                        onClick={() => handleQuotaChange(q.value)}
+                      >
+                        {q.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Start from home & Add onward travel */}
                 <div className="field-row">
                   <div className="field" style={{ marginBottom: 0 }}>
-                    <label htmlFor="search-party">Travellers</label>
-                    <select id="search-party" value={party} onChange={(e) => setParty(e.target.value)}>
-                      {[1, 2, 3, 4, 5, 6].map((n) => (
-                        <option key={n} value={String(n)}>
-                          {n} adult{n > 1 ? 's' : ''}
+                    <label htmlFor="search-first-mile">{t('search.startFromHome')}</label>
+                    <select
+                      id="search-first-mile"
+                      value={firstMile}
+                      onChange={(e) => setFirstMile(e.target.value as 'bus' | 'cab' | 'station')}
+                    >
+                      {FIRST_MILE_OPTIONS.map((o) => (
+                        <option key={o.value} value={o.value}>
+                          {o.label}
                         </option>
                       ))}
                     </select>
                   </div>
+                  <div className="field" style={{ marginBottom: 0 }}>
+                    <label htmlFor="search-last-mile">{t('search.onwardTravel')}</label>
+                    <select
+                      id="search-last-mile"
+                      value={lastMile}
+                      onChange={(e) => setLastMile(e.target.value as 'bus' | 'cab' | 'none')}
+                    >
+                      {LAST_MILE_OPTIONS.map((o) => (
+                        <option key={o.value} value={o.value}>
+                          {o.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div className="field-row">
                   <div className="field" style={{ marginBottom: 0 }}>
                     <label htmlFor="search-budget">Budget (₹)</label>
                     <input
@@ -885,9 +740,25 @@ export default function Search({ navigate }: { navigate: (to: string) => void })
           </div>
         </div>
 
+        <aside className="search-corridor" aria-labelledby="search-corridor-title">
+          <figure>
+            <img src="/art/mahsr-corridor-editorial.webp" width="1280" height="853" alt={t('search.corridorImage')} />
+            <figcaption>{t('search.illustrative')}</figcaption>
+          </figure>
+          <div className="search-corridor-body">
+            <h2 id="search-corridor-title">{t('search.corridorTitle')}</h2>
+            <p>{t('search.corridorDetails', { count: stations.length })}</p>
+            <ol className="search-corridor-line" aria-label={t('search.selectedRoute')}>
+              {[from, to].map((code, index) => (
+                <li key={`${code}-${index}`}>
+                  <strong>{translateStation(lang, code)}</strong>
+                  <span>{code}</span>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </aside>
       </div>
-
-      <span className="search-caption">Mumbai BKC → Boisar → Surat → Ahmedabad → Sabarmati · 12-station corridor · IST</span>
     </section>
   );
 }

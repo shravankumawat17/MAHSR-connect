@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useApp } from '../context/AppContext';
+import { translateStation } from '../i18n/translations';
 import type { JourneyLeg } from '../types/api';
 
 export interface RouteMapProps {
@@ -23,6 +24,17 @@ interface LandmarkOption {
   x: number;
   y: number;
 }
+
+const CORRIDOR_STOPS = [
+  { code: 'BSR', position: 0, textX: 200, textY: 253, align: 'start' },
+  { code: 'SRT', position: 0.5, textX: 267, textY: 153, align: 'start' },
+  { code: 'ADI', position: 1, textX: 283, textY: 46, align: 'end' },
+] as const;
+
+const RAIL_PATHS = [
+  'M182 248 Q198 179 248 147',
+  'M248 147 Q298 115 301 48',
+];
 
 const LANDMARKS: LandmarkOption[] = [
   { id: 'boisar-home', label: 'Sample home, Boisar', x: 118, y: 268 },
@@ -68,7 +80,7 @@ export default function RouteMap({
   legs,
   serviceName,
   dep = '08:30',
-  suratTime = '09:40',
+  suratTime,
   arr = '11:00',
   transferLabel,
   firstMileLabel = 'Local B1 / Cab · Sample home → Boisar East entrance',
@@ -78,8 +90,23 @@ export default function RouteMap({
   interactive = true,
   showDeviceOption = true,
 }: RouteMapProps) {
-  const { clock, demoState } = useApp();
+  const { clock, demoState, lang, scenario } = useApp();
   const delayMinutes = propDelay ?? demoState.delayMinutes ?? 0;
+
+  const origin = CORRIDOR_STOPS.find((stop) => stop.code === legs?.[0]?.from) ?? CORRIDOR_STOPS[0];
+  const destination = CORRIDOR_STOPS.find((stop) => stop.code === legs?.[legs.length - 1]?.to) ?? CORRIDOR_STOPS[2];
+  const fromName = translateStation(lang, origin.code);
+  const toName = translateStation(lang, destination.code);
+  const suratName = translateStation(lang, 'SRT');
+  const routeStart = Math.min(origin.position, destination.position);
+  const routeEnd = Math.max(origin.position, destination.position);
+  const viaSurat = routeStart === 0 && routeEnd === 1;
+  const scheduledSurat = scenario?.services
+    .find((service) => service.id === legs?.[0]?.serviceId)?.stops
+    .find((stop) => stop.station === 'SRT');
+  const suratArrival = legs?.find((leg) => leg.to === 'SRT');
+  const suratDeparture = legs?.find((leg) => leg.from === 'SRT');
+  const intermediateTime = suratArrival?.arr || suratTime || scheduledSurat?.arr || scheduledSurat?.dep || '09:40';
 
   const effectiveDep = legs?.[0]?.dep || dep;
   const effectiveArr = legs?.[legs.length - 1]?.arr || arr;
@@ -88,14 +115,15 @@ export default function RouteMap({
     (legs && legs.length > 0
       ? Array.from(new Set(legs.map((l) => l.serviceId))).join(' + ')
       : 'H1');
-  const hasTransfer = Boolean(legs && new Set(legs.map((l) => l.serviceId)).size > 1);
+  const transferIndex = legs?.findIndex((leg, index) => index > 0 && leg.serviceId !== legs[index - 1].serviceId) ?? -1;
+  const transferLeg = legs?.[transferIndex];
   const computedTransfer =
     transferLabel ||
-    (legs && legs.length > 1
-      ? hasTransfer
-        ? `Change at Surat (${legs[0].arr} → ${legs[1].dep})`
-        : `Stay on board at Surat (${legs[0].arr} → ${legs[1].dep})`
-      : 'Stay on board at Surat');
+    (transferLeg
+      ? `Change at ${translateStation(lang, transferLeg.from)} (${legs?.[transferIndex - 1]?.arr} → ${transferLeg.dep})`
+      : suratDeparture && suratArrival
+        ? `Stay on board at ${suratName} (${suratArrival.arr} → ${suratDeparture.dep})`
+        : `Stay on board at ${suratName}`);
 
   const clockProgress = useMemo(() => {
     if (typeof propProgress === 'number') return Math.max(0, Math.min(1, propProgress));
@@ -124,7 +152,7 @@ export default function RouteMap({
           return 1;
         }
         // Pause briefly at Surat (0.5)
-        if (curr < 0.5 && curr + 0.04 >= 0.5) {
+        if (viaSurat && curr < 0.5 && curr + 0.04 >= 0.5) {
           setPlaying(false);
           return 0.5;
         }
@@ -132,28 +160,20 @@ export default function RouteMap({
       });
     }, 180);
     return () => clearInterval(id);
-  }, [playing, clockProgress]);
+  }, [playing, clockProgress, viaSurat]);
 
   const activeProgress = manualProgress ?? clockProgress;
-  const trainPos = pointAlongCorridor(activeProgress);
-
+  const trainPos = pointAlongCorridor(origin.position + activeProgress * (destination.position - origin.position));
+  const beforeSurat = viaSurat && activeProgress < 0.5;
+  const afterSurat = viaSurat && activeProgress > 0.5;
   const currentSection =
-    activeProgress === 0
-      ? 'At Boisar (pre-departure)'
-      : activeProgress < 0.5
-      ? 'Boisar → Surat'
-      : activeProgress === 0.5
-      ? 'Stopped at Surat'
-      : activeProgress < 1
-      ? 'Surat → Ahmedabad'
-      : 'Arrived at Ahmedabad';
+    activeProgress === 0 ? `At ${fromName} (pre-departure)`
+      : activeProgress === 1 ? `Arrived at ${toName}`
+      : viaSurat && activeProgress === 0.5 ? `Stopped at ${suratName}`
+      : `${afterSurat ? suratName : fromName} → ${beforeSurat ? suratName : toName}`;
 
-  const nextStopLabel =
-    activeProgress < 0.5 ? 'Surat' : activeProgress < 1 ? 'Ahmedabad' : 'Destination reached';
-  const nextStopEta =
-    activeProgress < 0.5
-      ? addMinutesToTime(suratTime, delayMinutes)
-      : addMinutesToTime(effectiveArr, delayMinutes);
+  const nextStopLabel = beforeSurat ? suratName : toName;
+  const nextStopEta = addMinutesToTime(beforeSurat ? intermediateTime : effectiveArr, delayMinutes);
 
   // Device position (ONLY on explicit user request, with landmark fallback)
   const [devicePos, setDevicePos] = useState<{
@@ -206,7 +226,7 @@ export default function RouteMap({
     setDeviceError('');
   };
 
-  const dispSurat = addMinutesToTime(suratTime, delayMinutes);
+  const dispSurat = addMinutesToTime(intermediateTime, delayMinutes);
   const dispArr = addMinutesToTime(effectiveArr, delayMinutes);
 
   return (
@@ -218,7 +238,7 @@ export default function RouteMap({
         </div>
         <div className="route-status-meta tabular">
           <span>Section: {currentSection}</span>
-          <span>Next stop: {nextStopLabel} ({nextStopEta})</span>
+          {activeProgress < 1 && <span>Next stop: {nextStopLabel} ({nextStopEta})</span>}
           {delayMinutes > 0 && <span className="route-delay-badge">+{delayMinutes} min delay</span>}
         </div>
       </div>
@@ -226,77 +246,69 @@ export default function RouteMap({
       <svg
         className="map"
         role="img"
-        aria-label={`Schematic corridor map from Boisar at ${effectiveDep} via Surat at ${dispSurat} to Ahmedabad at ${dispArr}`}
+        aria-label={`Schematic corridor map from ${fromName} at ${effectiveDep} to ${toName} at ${dispArr}`}
         viewBox="0 0 470 306"
       >
         {/* Schematic land/sea background */}
-        <path fill="#bfdee5" d="M0 40Q130 60 140 140T199 306H0Z" />
+        <path className="corridor-water" d="M0 40Q130 60 140 140T199 306H0Z" />
         <path
-          fill="#d9e7ce"
+          className="corridor-land"
           d="M280 0L470 0V180Q400 115 395 67Z M235 306Q330 211 470 221V306Z"
         />
-        <g fill="none" stroke="#ffffff" strokeWidth="4">
+        <g className="corridor-outline" strokeWidth="4">
           <path d="M61 0L246 180L465 95M248 306L410 0M460 269L188 38L100 0M152 118L375 96L470 18" />
         </g>
 
-        {/* Distinct First-mile feeder path (Boisar) */}
-        <path
-          d="M118 268 Q150 260 182 248"
-          fill="none"
-          stroke="#495E65"
-          strokeWidth="3.5"
-          strokeDasharray="6 5"
-        />
-        <circle cx="118" cy="268" r="5" fill="#ffffff" stroke="#495E65" strokeWidth="2.5" />
-        <text x="118" y="286" fontSize="11.5" fill="#495E65" textAnchor="middle">
-          Sample home
-        </text>
+        {origin.code === 'BSR' && (
+          <g className="corridor-feeder">
+            <path d="M118 268 Q150 260 182 248" />
+            <circle cx="118" cy="268" r="5" />
+            <text x="118" y="290" textAnchor="middle">Sample home</text>
+          </g>
+        )}
+        {destination.code === 'ADI' && (
+          <g className="corridor-feeder">
+            <path d="M301 48 Q340 44 378 36" />
+            <circle cx="378" cy="36" r="5" />
+            <text x="388" y="40">Exit 2 · Bay B</text>
+          </g>
+        )}
 
-        {/* Distinct Last-mile feeder path (Ahmedabad) */}
-        <path
-          d="M301 48 Q340 44 378 36"
-          fill="none"
-          stroke="#495E65"
-          strokeWidth="3.5"
-          strokeDasharray="6 5"
-        />
-        <circle cx="378" cy="36" r="5" fill="#ffffff" stroke="#495E65" strokeWidth="2.5" />
-        <text x="386" y="40" fontSize="11.5" fill="#495E65">
-          Exit 2 · Bay B
-        </text>
+        {RAIL_PATHS.map((path, index) => (
+          <path
+            key={path}
+            d={path}
+            className={routeStart <= index / 2 && routeEnd >= (index + 1) / 2 ? 'corridor-rail-active' : 'corridor-rail-context'}
+          />
+        ))}
 
-        {/* Main rail corridor polyline */}
-        <path
-          d="M182 248 Q198 179 248 147 T301 48"
-          fill="none"
-          stroke="#ffffff"
-          strokeWidth="13"
-          strokeLinecap="round"
-        />
-        <path
-          d="M182 248 Q198 179 248 147 T301 48"
-          fill="none"
-          stroke="#00665F"
-          strokeWidth="6"
-          strokeLinecap="round"
-        />
-
-        {/* Station nodes */}
-        <g fill="#ffffff" stroke="#00665F" strokeWidth="4">
-          <circle cx="182" cy="248" r="8" />
-          <circle cx="248" cy="147" r="8" />
-          <circle cx="301" cy="48" r="8" />
-        </g>
+        {CORRIDOR_STOPS.map((stop) => {
+          const { x, y } = pointAlongCorridor(stop.position);
+          const time = stop === origin ? effectiveDep : stop === destination ? dispArr : viaSurat ? dispSurat : '';
+          return (
+            <g key={stop.code}>
+              <circle
+                cx={x}
+                cy={y}
+                r="7"
+                className={time ? 'corridor-stop-active' : 'corridor-stop-context'}
+              />
+              <text className="corridor-station-label" x={stop.textX} y={stop.textY} textAnchor={stop.align}>
+                {translateStation(lang, stop.code)}{time && ` · ${time}`}
+              </text>
+            </g>
+          );
+        })}
 
         {/* Simulated sample train marker */}
         <g className="route-train-marker">
-          <circle cx={trainPos.x} cy={trainPos.y} r="16" fill="#00665F" opacity="0.22" />
+          <circle cx={trainPos.x} cy={trainPos.y} r="16" className="route-train-halo" opacity="0.22" />
           <circle
             cx={trainPos.x}
             cy={trainPos.y}
             r="8"
-            fill="#F7B53B"
-            stroke="#132744"
+            fill="var(--warning)"
+            stroke="var(--ink)"
             strokeWidth="3"
           />
         </g>
@@ -304,34 +316,19 @@ export default function RouteMap({
         {/* Optional device position blue dot (only when explicitly requested) */}
         {devicePos && (
           <g>
-            <circle cx={devicePos.x} cy={devicePos.y} r="14" fill="#2065bd" opacity="0.22" />
+            <circle cx={devicePos.x} cy={devicePos.y} r="14" fill="var(--secondary)" opacity="0.22" />
             <circle
               cx={devicePos.x}
               cy={devicePos.y}
               r="7"
-              fill="#2065bd"
-              stroke="#ffffff"
+              fill="var(--secondary)"
+              stroke="var(--panel)"
               strokeWidth="2.5"
             />
           </g>
         )}
 
-        {/* Station & transfer labels */}
-        <g fontSize="17" fill="#132744" fontWeight="650">
-          <text x="202" y="252">
-            Boisar · {effectiveDep}
-          </text>
-          <text x="266" y="150">
-            Surat · {dispSurat}
-          </text>
-          <text x="282" y="38" textAnchor="end">
-            Ahmedabad · {dispArr}
-          </text>
-        </g>
-        <text x="266" y="168" fontSize="11.5" fill="#00665F" fontWeight="600">
-          {computedTransfer}
-        </text>
-        <text x="16" y="236" fill="#416074" fontSize="14">
+        <text x="16" y="236" fill="var(--text-muted)" fontSize="14">
           Arabian Sea
         </text>
       </svg>
@@ -339,45 +336,32 @@ export default function RouteMap({
       <div className="route-legend">
         <span>Illustrative corridor · Not to scale</span>
         <span className="route-legend-items">
-          <span>● Solid teal: Rail</span>
-          <span>┈ Dashed: First/last mile</span>
-          <span>● Gold: Sample train</span>
-          {devicePos && <span className="route-blue-label">● Blue: {devicePos.source}</span>}
+          <span className="corridor-legend-rail">Rail</span>
+          <span className="corridor-legend-feeder">First/last mile</span>
+          <span className="corridor-legend-train">Sample train</span>
+          {devicePos && <span className="corridor-legend-device">{devicePos.source}</span>}
         </span>
       </div>
 
       {interactive && (
         <div className="route-controls" aria-label="Sample train quick jumps">
-          <button
-            type="button"
-            className="btn-outline route-jump-btn"
-            onClick={() => {
-              setPlaying(false);
-              setManualProgress(0);
-            }}
-          >
-            Jump: Boisar ({effectiveDep})
-          </button>
-          <button
-            type="button"
-            className="btn-outline route-jump-btn"
-            onClick={() => {
-              setPlaying(false);
-              setManualProgress(0.5);
-            }}
-          >
-            Jump: Surat ({dispSurat})
-          </button>
-          <button
-            type="button"
-            className="btn-outline route-jump-btn"
-            onClick={() => {
-              setPlaying(false);
-              setManualProgress(1);
-            }}
-          >
-            Jump: Ahmedabad ({dispArr})
-          </button>
+          {[
+            { name: fromName, time: effectiveDep, progress: 0 },
+            ...(viaSurat ? [{ name: suratName, time: dispSurat, progress: 0.5 }] : []),
+            { name: toName, time: dispArr, progress: 1 },
+          ].map((jump) => (
+            <button
+              key={jump.progress}
+              type="button"
+              className="btn-outline route-jump-btn"
+              onClick={() => {
+                setPlaying(false);
+                setManualProgress(jump.progress);
+              }}
+            >
+              {jump.name} · {jump.time}
+            </button>
+          ))}
           <button
             type="button"
             className="btn-ghost route-jump-btn"
@@ -431,13 +415,12 @@ export default function RouteMap({
             <strong>First mile:</strong> {firstMileLabel}
           </li>
           <li>
-            <strong>Depart Boisar:</strong> {effectiveDep} on {effectiveService}
+            <strong>Depart {fromName}:</strong> {effectiveDep} on {effectiveService}
           </li>
+          {viaSurat && <li><strong>Intermediate stop {suratName}:</strong> {dispSurat}</li>}
+          {(viaSurat || transferLeg || transferLabel) && <li>{computedTransfer}</li>}
           <li>
-            <strong>Intermediate stop Surat:</strong> {dispSurat} — {computedTransfer}
-          </li>
-          <li>
-            <strong>Arrive Ahmedabad:</strong> {dispArr}
+            <strong>Arrive {toName}:</strong> {dispArr}
             {delayMinutes > 0 ? ` (includes +${delayMinutes} min delay)` : ''}
           </li>
           <li>

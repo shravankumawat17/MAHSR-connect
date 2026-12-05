@@ -3,6 +3,8 @@ import { useApp } from '../context/AppContext';
 import { api } from '../services/api';
 import RouteMap from '../components/RouteMap';
 import { isPlayablePair, translateStation } from '../i18n/translations';
+import type { JourneyLeg } from '../types/api';
+import './journey-planning.css';
 
 function fmtFare(n: number): string {
   return new Intl.NumberFormat('en-IN', {
@@ -14,10 +16,14 @@ function fmtFare(n: number): string {
 }
 
 function fmtDateLabel(iso: string): string {
-  if (iso === '2027-01-28') return 'Thu, 28 January 2027';
-  if (iso === '2027-01-29') return 'Fri, 29 January 2027';
-  if (iso === '2027-01-30') return 'Sat, 30 January 2027';
-  return iso;
+  const date = new Date(iso + 'T00:00:00Z');
+  return Number.isNaN(date.getTime()) ? iso : new Intl.DateTimeFormat('en-IN', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(date);
 }
 
 function fmtDuration(mins: number): string {
@@ -31,24 +37,53 @@ function fmtDuration(mins: number): string {
 function railChip(t: string) {
   const isBullet = t === 'bullet';
   return (
-    <span
-      style={{
-        display: 'inline-flex',
-        alignItems: 'center',
-        gap: 5,
-        fontSize: 11.5,
-        fontWeight: 700,
-        padding: '3px 9px',
-        borderRadius: 999,
-        background: isBullet ? 'var(--teal-soft)' : 'var(--blue-soft)',
-        color: isBullet ? 'var(--teal-dark)' : '#1d4e89',
-        border: isBullet ? '1px solid #b7dfdd' : '1px solid #d7e3f5',
-        textTransform: 'uppercase',
-        letterSpacing: '0.04em',
-      }}
-    >
-      {isBullet ? '● Bullet' : '● Regular'}
+    <span className={isBullet ? 'journey-service-type is-bullet' : 'journey-service-type'}>
+      {isBullet ? 'Bullet' : 'Regular'}
     </span>
+  );
+}
+
+function TrainTimetable({ legs, interchange }: { legs: JourneyLeg[]; interchange?: number }) {
+  const { scenario, lang, t } = useApp();
+
+  return (
+    <details className="train-timetable">
+      <summary>{t('results.trainTimetable')}</summary>
+      <div className="train-timetable-body">
+        <p className="train-timetable-zone">{t('results.timesIst')}</p>
+        {legs.map((leg, index) => {
+          const stops = scenario?.services.find((service) => service.id === leg.serviceId)?.stops ?? [];
+          const start = stops.findIndex((stop) => stop.station === leg.from);
+          const end = stops.findIndex((stop, position) => position > start && stop.station === leg.to);
+          const between = start >= 0 && end > start ? stops.slice(start + 1, end) : [];
+          const journeyStops = [
+            { station: leg.from, dep: leg.dep, arr: null },
+            ...between,
+            { station: leg.to, dep: null, arr: leg.arr },
+          ];
+
+          return (
+            <div key={`${leg.serviceId}-${leg.from}`}>
+              {index > 0 && interchange != null && (
+                <p className="train-timetable-transfer">{t('results.changeWait', { minutes: interchange })}</p>
+              )}
+              <p className="train-timetable-service"><strong>{leg.serviceName || leg.serviceId}</strong></p>
+              <ol className="train-timetable-stops">
+                {journeyStops.map((stop) => (
+                  <li key={stop.station}>
+                    <strong>{translateStation(lang, stop.station)}</strong>
+                    <span className="train-timetable-times tabular">
+                      {stop.arr && <span>{t('results.arrives')} <time dateTime={stop.arr}>{stop.arr}</time></span>}
+                      {stop.dep && <span>{t('results.departs')} <time dateTime={stop.dep}>{stop.dep}</time></span>}
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          );
+        })}
+      </div>
+    </details>
   );
 }
 
@@ -83,23 +118,13 @@ export default function Results({ navigate }: { navigate: (to: string) => void }
     initialQs.get('budgetScope') === 'door' ? 'door' : 'rail'
   );
   const stepFree = initialQs.get('stepFree') === 'true';
-  const [filtersOpen, setFiltersOpen] = useState<boolean>(() =>
-    typeof window !== 'undefined' ? window.innerWidth > 720 : true
-  );
-
-  const modeLabel =
-    mode === 'bullet' ? 'Bullet only' : mode === 'regular' ? 'Regular only' : 'Both';
-
   const [journeys, setJourneys] = useState<any[]>([]);
   const [excluded, setExcluded] = useState<Array<{ journeyId?: string; id?: string; reason: string; detail?: string }>>([]);
   const [selectedIdx, setSelectedIdx] = useState(0);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState('');
 
-  useEffect(() => {
-    let cancelled = false;
-    setBusy(true);
-    setError('');
+  const searchParams = useMemo(() => {
     const sp = new URLSearchParams({
       from,
       to,
@@ -120,9 +145,15 @@ export default function Results({ navigate }: { navigate: (to: string) => void }
       sp.set('budgetScope', budgetScope);
     }
     if (stepFree) sp.set('stepFree', 'true');
+    return sp;
+  }, [from, to, mode, party, date, firstMile, lastMile, sort, budget, budgetMode, budgetScope, stepFree]);
 
+  useEffect(() => {
+    let cancelled = false;
+    setBusy(true);
+    setError('');
     api
-      .search(sp)
+      .search(searchParams)
       .then((res: any) => {
         if (cancelled) return;
         const list = res?.journeys || [];
@@ -140,9 +171,16 @@ export default function Results({ navigate }: { navigate: (to: string) => void }
     return () => {
       cancelled = true;
     };
-  }, [from, to, mode, party, date, firstMile, lastMile, sort, budget, budgetMode, budgetScope, stepFree]);
+  }, [searchParams]);
 
   const selectedJourney = journeys[selectedIdx] || null;
+
+  const editSearch = () => {
+    const params = new URLSearchParams(searchParams);
+    const quota = initialQs.get('quota');
+    if (quota) params.set('quota', quota);
+    navigate(`/search?${params}`);
+  };
 
   const handleContinue = (j: any) => {
     sessionStorage.setItem('mahsr_selected_journey', JSON.stringify(j));
@@ -159,13 +197,13 @@ export default function Results({ navigate }: { navigate: (to: string) => void }
     if (selectedJourney.legs.length > 1) {
       return selectedJourney.legs[0].arr;
     }
-    const stops = selectedJourney.legs[0].stops;
-    if (Array.isArray(stops)) {
-      const s = stops.find((st: any) => st.station === 'SRT');
-      if (s?.arr || s?.dep) return s.arr || s.dep;
-    }
+    const leg: JourneyLeg = selectedJourney.legs[0];
+    if (leg.to === 'SRT') return leg.arr;
+    if (leg.from === 'SRT') return leg.dep;
+    const stop = scenario?.services.find((service) => service.id === leg.serviceId)?.stops.find((stop) => stop.station === 'SRT');
+    if (stop?.arr || stop?.dep) return stop.arr || stop.dep;
     return '09:40';
-  }, [selectedJourney]);
+  }, [scenario, selectedJourney]);
 
   const firstMileLabel = useMemo(() => {
     const fm = selectedJourney?.firstMileOption;
@@ -183,478 +221,343 @@ export default function Results({ navigate }: { navigate: (to: string) => void }
     return `${lm.name || 'Local A2'} · Home ${lm.homeArrival || 'later'} (₹${lm.fare})`;
   }, [selectedJourney]);
 
+  const selectedLegs = selectedJourney?.legs as JourneyLeg[] | undefined;
+  const departure = selectedLegs?.[0];
+  const arrival = selectedLegs?.[selectedLegs.length - 1];
+
   return (
-    <div className="wrap">
-      <style>{`
-        .results-split {
-          display: grid;
-          grid-template-columns: minmax(0, 0.45fr) minmax(0, 0.55fr);
-          gap: 20px;
-          align-items: start;
-          margin-top: 16px;
-        }
-        .option-card {
-          width: 100%;
-          text-align: left;
-          padding: 16px 18px;
-          border: 1.5px solid var(--border);
-          border-radius: 14px;
-          background: #fff;
-          display: flex;
-          flex-direction: column;
-          gap: 10px;
-          transition: border-color 0.15s ease, box-shadow 0.15s ease;
-        }
-        .option-card:hover {
-          border-color: var(--teal);
-        }
-        .option-card.selected {
-          border: 2px solid var(--teal);
-          background: #f5fbf9;
-          box-shadow: var(--shadow);
-        }
-        .option-select-btn {
-          width: 100%;
-          text-align: left;
-          background: transparent;
-          border: 0;
-          padding: 0;
-          margin: 0;
-          font: inherit;
-          color: inherit;
-          display: flex;
-          flex-direction: column;
-          gap: 10px;
-          cursor: pointer;
-        }
-        .sort-bar {
-          display: grid;
-          grid-template-columns: repeat(3, minmax(0, 1fr));
-          gap: 8px;
-        }
-        .sort-btn {
-          min-height: var(--touch);
-          padding: 8px 10px;
-          border: 1px solid var(--border-strong);
-          border-radius: var(--radius-sm);
-          background: #fff;
-          font-size: 13.5px;
-          font-weight: 600;
-          color: var(--text);
-        }
-        .sort-btn[aria-pressed="true"] {
-          background: var(--amber);
-          border-color: #b37910;
-          color: var(--ink-on-amber);
-          font-weight: 750;
-        }
-        @media (max-width: 900px) {
-          .results-split {
-            grid-template-columns: minmax(0, 1fr);
-          }
-        }
-      `}</style>
+    <div className="wrap journey-workspace">
+      <header className="journey-heading journey-heading-results">
+        <div>
+          <h1>
+            {cityName(from)} <span className="journey-heading-arrow" aria-hidden="true">→</span>
+            <span className="sr-only"> to </span> {cityName(to)}
+          </h1>
+          <p>{fmtDateLabel(date)} <span aria-hidden="true">·</span> {party} adult{Number(party) > 1 ? 's' : ''}</p>
+        </div>
+        <button type="button" className="btn-outline" onClick={editSearch}>Edit search</button>
+      </header>
 
-      <div className="eyebrow">
-        {fmtDateLabel(date)} · {party} adult{Number(party) > 1 ? 's' : ''}
-      </div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-        <h1 style={{ marginBottom: 4 }}>
-          {cityName(from)} to {cityName(to)}
-        </h1>
-        <button type="button" className="btn-outline" onClick={() => navigate('/search?' + window.location.search.replace(/^\?/, ''))}>
-          Edit search
-        </button>
-      </div>
-
-          {/* Controls Bar: Sort always visible; secondary filters collapsible on mobile */}
-      <div className="card" style={{ marginTop: 14 }}>
-        <div className="card-body" style={{ padding: '14px 18px', display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <div>
-            <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 6 }}>
-              Sort by
-            </div>
-            <div className="sort-bar" role="group" aria-label="Sort journeys">
-              {(
-                [
-                  { id: 'cheapest', label: t('results.cheapest') },
-                  { id: 'fastest', label: t('results.earliest') },
-                  { id: 'effort', label: t('results.effort') },
-                ] as const
-              ).map((s) => (
-                <button
-                  key={s.id}
-                  type="button"
-                  className="sort-btn"
-                  aria-pressed={sort === s.id}
-                  onClick={() => setSort(s.id)}
-                >
-                  {s.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <details open={typeof window !== 'undefined' ? window.innerWidth > 720 : true} className="results-filters-fold">
-            <summary style={{ cursor: 'pointer', fontSize: 13, fontWeight: 700, color: 'var(--teal-dark)', padding: '6px 0' }}>
-              Filters &amp; feeders · {date} · {mode === 'bullet' ? 'Bullet' : mode === 'regular' ? 'Regular' : 'Both'}
-            </summary>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10, paddingTop: 10, borderTop: '1px solid var(--border-soft)' }}>
-              <div className="results-filter-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10 }}>
-                <div className="field" style={{ marginBottom: 0 }}>
-                  <label htmlFor="res-date">Date</label>
-                  <input
-                    id="res-date"
-                    type="date"
-                    min="2027-01-28"
-                    max="2027-03-29"
-                    value={date}
-                    onChange={(e) => {
-                      const v = e.target.value;
-                      if (v >= '2027-01-28' && v <= '2027-03-29') setDate(v);
-                    }}
-                  />
-                </div>
-                <div className="field" style={{ marginBottom: 0 }}>
-                  <label htmlFor="res-mode">Train type</label>
-                  <select id="res-mode" value={mode} onChange={(e) => setMode(e.target.value)}>
-                    <option value="bullet">Bullet only</option>
-                    <option value="regular">Regular only</option>
-                    <option value="both">Both</option>
-                  </select>
-                </div>
-                <div className="field" style={{ marginBottom: 0 }}>
-                  <label htmlFor="res-budget">Budget (₹)</label>
-                  <input
-                    id="res-budget"
-                    type="number"
-                    min="0"
-                    step="10"
-                    value={budget}
-                    onChange={(e) => setBudget(e.target.value)}
-                    placeholder="No limit"
-                  />
-                </div>
-                <div className="field" style={{ marginBottom: 0 }}>
-                  <label htmlFor="res-budget-mode">Budget rule</label>
-                  <select
-                    id="res-budget-mode"
-                    value={budgetMode}
-                    onChange={(e) => setBudgetMode(e.target.value as 'soft' | 'strict')}
-                  >
-                    <option value="soft">Soft target</option>
-                    <option value="strict">Strict cap</option>
-                  </select>
-                </div>
-                <div className="field" style={{ marginBottom: 0 }}>
-                  <label htmlFor="res-budget-scope">Budget scope</label>
-                  <select
-                    id="res-budget-scope"
-                    value={budgetScope}
-                onChange={(e) => setBudgetScope(e.target.value as 'rail' | 'door')}
+      <div className="card results-controls">
+        <div className="results-sort">
+          <span id="results-sort-label">Sort by</span>
+          <div className="results-sort-buttons" role="group" aria-labelledby="results-sort-label">
+            {([
+              { id: 'fastest', label: t('results.earliest') },
+              { id: 'cheapest', label: t('results.cheapest') },
+              { id: 'effort', label: t('results.effort') },
+            ] as const).map((option) => (
+              <button
+                key={option.id}
+                type="button"
+                aria-pressed={sort === option.id}
+                onClick={() => setSort(option.id)}
               >
-                <option value="rail">Rail only</option>
-                <option value="door">Door-to-door</option>
+                {option.label}
+              </button>
+            ))}
+          </div>
+        </div>
+        <details className="results-filters">
+          <summary>
+            <span>Filters and feeders</span>
+            <span className="results-mode">
+              {mode === 'bullet' ? 'Bullet only' : mode === 'regular' ? 'Regular only' : 'Bullet and regular'}
+              {stepFree && ' · Step-free'}
+            </span>
+          </summary>
+          <div className="results-filter-grid">
+            <div className="field">
+              <label htmlFor="res-date">Date</label>
+              <input
+                id="res-date"
+                type="date"
+                min="2027-01-28"
+                max="2027-03-29"
+                value={date}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  if (value >= '2027-01-28' && value <= '2027-03-29') setDate(value);
+                }}
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="res-mode">Train type</label>
+              <select id="res-mode" value={mode} onChange={(event) => setMode(event.target.value)}>
+                <option value="bullet">Bullet only</option>
+                <option value="regular">Regular only</option>
+                <option value="both">Both</option>
               </select>
             </div>
-            <div className="field" style={{ marginBottom: 0 }}>
+            <div className="field">
+              <label htmlFor="res-budget">Budget (₹)</label>
+              <input
+                id="res-budget"
+                type="number"
+                min="0"
+                step="10"
+                value={budget}
+                onChange={(event) => setBudget(event.target.value)}
+                placeholder="No limit"
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="res-budget-mode">Budget rule</label>
+              <select id="res-budget-mode" value={budgetMode} onChange={(event) => setBudgetMode(event.target.value as 'soft' | 'strict')}>
+                <option value="soft">Soft target</option>
+                <option value="strict">Strict cap</option>
+              </select>
+            </div>
+            <div className="field">
+              <label htmlFor="res-budget-scope">Budget scope</label>
+              <select id="res-budget-scope" value={budgetScope} onChange={(event) => setBudgetScope(event.target.value as 'rail' | 'door')}>
+                <option value="rail">Rail only</option>
+                <option value="door">Door to door</option>
+              </select>
+            </div>
+            <div className="field">
               <label htmlFor="res-first-mile">Start from home</label>
-              <select id="res-first-mile" value={firstMile} onChange={(e) => setFirstMile(e.target.value)}>
+              <select id="res-first-mile" value={firstMile} onChange={(event) => setFirstMile(event.target.value)}>
                 <option value="bus">Local B1 bus (₹20)</option>
                 <option value="cab">Cab (~₹140)</option>
                 <option value="station">Already at station</option>
               </select>
             </div>
-            <div className="field" style={{ marginBottom: 0 }}>
+            <div className="field">
               <label htmlFor="res-last-mile">Onward travel</label>
-              <select id="res-last-mile" value={lastMile} onChange={(e) => setLastMile(e.target.value)}>
+              <select id="res-last-mile" value={lastMile} onChange={(event) => setLastMile(event.target.value)}>
                 <option value="bus">Local A2 bus (₹30)</option>
                 <option value="cab">Cab (~₹180)</option>
                 <option value="none">None</option>
               </select>
             </div>
-              </div>
-            </div>
-          </details>
-        </div>
+          </div>
+        </details>
       </div>
 
-      {busy && (
-        <div className="card" style={{ marginTop: 16, padding: 40, textAlign: 'center', color: 'var(--text-muted)' }}>
-          Loading journeys…
-        </div>
-      )}
+      <div className="results-content">
+        <h2 id="results-options-heading">{t('results.title')}</h2>
+        <p className="results-count" role="status">
+          {busy ? 'Loading journeys…' : !error && <>{journeys.length} option{journeys.length !== 1 ? 's' : ''} <span aria-hidden="true">·</span> {t('results.timesIst')}</>}
+        </p>
 
-      {!busy && error && (
-        <div className="status error" role="alert" style={{ marginTop: 16 }}>
-          {error}
-        </div>
-      )}
+        {busy && (
+          <div className="results-split" aria-hidden="true">
+            <div className="card journey-panel results-placeholder"><i /><i /><i /></div>
+            <div className="card journey-panel results-placeholder"><i /><i /><i /></div>
+          </div>
+        )}
 
-      {!busy && !error && (
-        <div className="results-split">
-          {/* Left 45%: Options list */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h2 style={{ margin: 0 }}>
-                {t('results.title')} · {journeys.length} option{journeys.length !== 1 ? 's' : ''}
-              </h2>
-              <span style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>
-                Click an option to inspect map
-              </span>
-            </div>
+        {!busy && error && <div className="status error" role="alert">{error}</div>}
 
-            {journeys.length === 0 ? (
-              <div className="card empty">
-                {!playable || excluded.some((e) => e.reason === 'planning_only') ? (
-                  <>
-                    <div style={{ marginBottom: 10 }}>
-                      <span
-                        className="chip"
-                        style={{
-                          background: 'var(--amber-soft)',
-                          borderColor: '#d9a441',
-                          color: '#6b4c05',
-                          fontWeight: 800,
-                          textTransform: 'uppercase',
+        {!busy && !error && (
+          <div className={selectedJourney ? 'results-split' : undefined}>
+            <section className="results-options" aria-labelledby="results-options-heading">
+              {journeys.length === 0 ? (
+                <div className="card journey-panel results-empty">
+                  {!playable || excluded.some((entry) => entry.reason === 'planning_only') ? (
+                    <>
+                      <h3>{t('search.planningOnly')}</h3>
+                      <p>{t('search.planningOnlyNote')}</p>
+                      <button
+                        type="button"
+                        className="btn"
+                        onClick={() => {
+                          const params = new URLSearchParams({ from: 'BSR', to: 'ADI', date, mode, party });
+                          navigate('/results?' + params.toString());
                         }}
                       >
-                        {t('search.planningOnly')}
-                      </span>
-                    </div>
-                    <h3>{cityName(from)} → {cityName(to)} (Planning only)</h3>
-                    <p>{t('search.planningOnlyNote')}</p>
-                    <div style={{ marginTop: 14, display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}>
+                        Search bookable Boisar to Ahmedabad <span aria-hidden="true">→</span>
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <h3>No matching services</h3>
+                      <p>Try both train types, choose 29 January, or relax your budget cap.</p>
+                      <div className="journey-actions">
+                        <button type="button" className="btn" onClick={() => setMode('both')}>Show both train types</button>
+                        {budgetMode === 'strict' && budget && (
+                          <button type="button" className="btn-outline" onClick={() => setBudgetMode('soft')}>Switch to soft budget</button>
+                        )}
+                      </div>
+                    </>
+                  )}
+                </div>
+              ) : (
+                journeys.map((journey, index) => {
+                  const legs = journey.legs as JourneyLeg[];
+                  const firstLeg = legs[0];
+                  const lastLeg = legs[legs.length - 1];
+                  const selected = index === selectedIdx;
+                  const exception = journey.exception || journey.budgetException;
+                  const effort = journey.effortBreakdown;
+
+                  return (
+                    <article key={journey.journeyId || index} className={'card journey-option' + (selected ? ' is-selected' : '')}>
                       <button
                         type="button"
-                        className="btn"
-                        onClick={() => navigate(`/results?from=BSR&to=ADI&date=${encodeURIComponent(date)}&mode=${encodeURIComponent(mode)}&party=${encodeURIComponent(party)}`)}
+                        className="journey-option-select"
+                        aria-pressed={selected}
+                        aria-controls="selected-journey"
+                        onClick={() => setSelectedIdx(index)}
                       >
-                        Search bookable Boisar → Ahmedabad →
-                      </button>
-                    </div>
-                  </>
-                ) : (
-                  <>
-                    <h3>No matching services</h3>
-                    <p>Try switching to “Both”, changing the date to 29 Jan, or relaxing your budget cap.</p>
-                    <div style={{ marginTop: 14, display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}>
-                      <button type="button" className="btn" onClick={() => setMode('both')}>
-                        Show Both rail types
-                      </button>
-                      {budgetMode === 'strict' && budget && (
-                        <button type="button" className="btn-outline" onClick={() => setBudgetMode('soft')}>
-                          Switch to soft budget
-                        </button>
-                      )}
-                    </div>
-                  </>
-                )}
-              </div>
-            ) : (
-              journeys.map((j, idx) => {
-                const firstLeg = j.legs[0];
-                const lastLeg = j.legs[j.legs.length - 1];
-                const isSelected = idx === selectedIdx;
-                const exc = j.exception || j.budgetException;
-                const homeArr = j.lastMileOption?.homeArrival || lastLeg.arr;
-                const hasExternal = (j.externalFareEstimate || 0) > 0;
-
-                return (
-                  <div
-                    key={j.journeyId || idx}
-                    className={`option-card${isSelected ? ' selected' : ''}`}
-                  >
-                    <button
-                      type="button"
-                      className="option-select-btn"
-                      aria-pressed={isSelected}
-                      onClick={() => setSelectedIdx(idx)}
-                    >
-                      {/* Top row: Times & Fares */}
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap', width: '100%' }}>
-                        <div>
-                          <div className="tabular" style={{ fontSize: 20, fontWeight: 800, color: 'var(--text)' }}>
-                            {firstLeg.dep} → {lastLeg.arr}
-                          </div>
-                          <div style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 2 }}>
-                            Train arrival at {cityName(lastLeg.to)}: <strong className="tabular">{lastLeg.arr}</strong>
-                            {' · '}
-                            {lastMile === 'none' ? (
-                              <span>Station only</span>
-                            ) : (
-                              <span>
-                                Home arrival: <strong className="tabular">{homeArr}</strong>
-                              </span>
-                            )}
-                          </div>
-                        </div>
-
-                        <div style={{ textAlign: 'right' }}>
-                          <div className="tabular" style={{ fontSize: 20, fontWeight: 800, color: 'var(--text)' }}>
-                            {fmtFare(j.railFare)}
-                          </div>
-                          <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                            {t('results.railPayable')}
-                            {hasExternal ? ` · ${fmtFare(j.doorTotal)} ${t('results.doorTotal')}` : ''}
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Services & transfer */}
-                      <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', fontSize: 13 }}>
-                        {j.legs.map((l: any, k: number) => (
-                          <span key={k} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                            <strong>{l.serviceId}</strong>
-                            {railChip(l.railType)}
-                            {k < j.legs.length - 1 && <span style={{ color: 'var(--text-muted)' }}>→</span>}
-                          </span>
-                        ))}
-                        <span style={{ color: 'var(--text-muted)' }}>
-                          · {fmtDuration(j.duration)} ·{' '}
-                          {j.changes === 0
-                            ? 'Direct'
-                            : `1 change at ${cityName(firstLeg.to)} (${j.interchange} min)`}
+                        <span className="journey-option-services">
+                          {legs.map((leg) => (
+                            <span key={leg.serviceId + leg.from} className="journey-option-service">
+                              <strong>{leg.serviceId}</strong>
+                              {railChip(leg.railType)}
+                            </span>
+                          ))}
+                          {selected && <span className="journey-option-selected"><span aria-hidden="true">✓</span> Selected</span>}
                         </span>
-                      </div>
-
-                      {/* Deciding difference in words */}
-                      {j.decidingDifference && (
-                        <div style={{ fontSize: 13, color: 'var(--text)', background: 'var(--bg)', padding: '6px 10px', borderRadius: 8 }}>
-                          {j.decidingDifference}
-                        </div>
-                      )}
-
-                      {/* Soft budget exception badge */}
-                      {exc && (
-                        <div
-                          style={{
-                            fontSize: 12.5,
-                            fontWeight: 650,
-                            color: '#6b4c05',
-                            background: 'var(--amber-soft)',
-                            padding: '6px 10px',
-                            borderRadius: 8,
-                          }}
-                        >
-                          Worthwhile exception: +{fmtFare(exc.extraCost)} above {exc.scope === 'door' ? 'door' : 'rail'} target
-                          {exc.timeSaved > 0 ? ` · arrives ${exc.timeSaved} min earlier` : ''}
-                        </div>
-                      )}
-                    </button>
-
-                    {/* Separate Continue button */}
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, paddingTop: 4 }}>
-                      <span style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>
-                        {j.effortBreakdown
-                          ? `${j.effortBreakdown.changes} change · ${j.effortBreakdown.stairsCount} stairs · ${j.effortBreakdown.walkingMinutes} min walk`
-                          : ''}
-                      </span>
-                      <button
-                        type="button"
-                        className="btn"
-                        style={{ padding: '8px 16px', fontSize: 14 }}
-                        onClick={() => handleContinue(j)}
-                      >
-                        {t('results.continueSeats')} →
+                        <span className="journey-option-facts">
+                          <span className="journey-option-time">
+                            <small>Departs</small>
+                            <time dateTime={firstLeg.dep}>{firstLeg.dep}</time>
+                          </span>
+                          <span className="journey-option-track" aria-hidden="true" />
+                          <span className="journey-option-time">
+                            <small>Arrives</small>
+                            <time dateTime={lastLeg.arr}>{lastLeg.arr}</time>
+                          </span>
+                          <span className="journey-option-fare">
+                            <small>{t('results.railPayable')}</small>
+                            <strong>{fmtFare(journey.railFare)}</strong>
+                          </span>
+                        </span>
+                        <span className="journey-option-meta">
+                          <span>{fmtDuration(journey.duration)} <span aria-hidden="true">·</span> {journey.changes === 0 ? 'Direct' : <>Change at {cityName(firstLeg.to)} ({journey.interchange} min)</>}</span>
+                          <span>{lastMile === 'none' ? 'Station arrival only' : <>Home arrival <strong>{journey.lastMileOption?.homeArrival || lastLeg.arr}</strong></>}</span>
+                          {journey.externalFareEstimate > 0 && (
+                            <span>{t('results.doorTotal')} <strong>{fmtFare(journey.doorTotal)}</strong></span>
+                          )}
+                        </span>
                       </button>
-                    </div>
-                  </div>
-                );
-              })
-            )}
 
-            {/* Why options were excluded */}
-            {excluded.length > 0 && (
-              <details className="card" style={{ padding: '12px 16px' }}>
-                <summary style={{ cursor: 'pointer', fontSize: 13.5, fontWeight: 650, color: 'var(--teal-dark)' }}>
-                  Why {excluded.length} option{excluded.length !== 1 ? 's were' : ' was'} excluded
-                </summary>
-                <ul style={{ marginTop: 10, paddingLeft: 18, fontSize: 13, color: 'var(--text-muted)', display: 'flex', flexDirection: 'column', gap: 6 }}>
-                  {excluded.map((ex, i) => (
-                    <li key={i}>
-                      <strong>{ex.journeyId || ex.id}</strong> ({ex.reason.replace(/_/g, ' ')}): {ex.detail}
-                    </li>
-                  ))}
-                </ul>
-              </details>
-            )}
-          </div>
+                      <div className="journey-option-detail">
+                        {journey.decidingDifference && <p className="journey-option-difference">{journey.decidingDifference}</p>}
+                        {exception && (
+                          <p className="journey-option-warning">
+                            {fmtFare(exception.extraCost)} above {exception.scope === 'door' ? 'door to door' : 'rail'} target
+                            {exception.timeSaved > 0 && <> <span aria-hidden="true">·</span> arrives {exception.timeSaved} min earlier</>}
+                          </p>
+                        )}
+                        {effort && (
+                          <p className="journey-option-effort">
+                            {effort.changes} {effort.changes === 1 ? 'change' : 'changes'} <span aria-hidden="true">·</span> {effort.stairsCount} stairs <span aria-hidden="true">·</span> {effort.walkingMinutes} min walk
+                          </p>
+                        )}
+                        <TrainTimetable legs={legs} interchange={journey.interchange} />
+                        <div className="journey-option-actions">
+                          {selected && (
+                            <button
+                              type="button"
+                              className="btn-outline journey-route-jump"
+                              onClick={() => document.getElementById('selected-journey-title')?.focus()}
+                            >
+                              View route <span aria-hidden="true">↓</span>
+                            </button>
+                          )}
+                          <button type="button" className="btn-outline" onClick={() => handleContinue(journey)}>
+                            {t('results.continueSeats')} <span aria-hidden="true">→</span>
+                          </button>
+                        </div>
+                      </div>
+                    </article>
+                  );
+                })
+              )}
 
-          {/* Right 55%: Selected Corridor Map & Timeline */}
-          <div className="card" style={{ minWidth: 0 }}>
-            <div className="card-body">
-              {selectedJourney ? (
-                <>
-                  <div className="eyebrow">
-                    Selected route · {selectedJourney.legs.map((l: any) => l.serviceId).join(' + ')}
-                  </div>
-                  <h2 style={{ marginBottom: 4 }}>
-                    {selectedJourney.changes === 0
-                      ? `Direct · ${fmtDuration(selectedJourney.duration)}`
-                      : `1 change at ${cityName(selectedJourney.legs[0].to)} · ${fmtDuration(selectedJourney.duration)}`}
+              {excluded.length > 0 && (
+                <details className="card results-excluded">
+                  <summary>Why {excluded.length} option{excluded.length === 1 ? ' was' : 's were'} excluded</summary>
+                  <ul>
+                    {excluded.map((entry, index) => (
+                      <li key={index}>
+                        <strong>{entry.journeyId || entry.id}</strong> ({entry.reason.replace(/_/g, ' ')}): {entry.detail}
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              )}
+            </section>
+
+            {selectedJourney && selectedLegs && departure && arrival && (
+              <section id="selected-journey" className="card journey-panel selected-journey" aria-labelledby="selected-journey-title">
+                <header className="selected-journey-heading">
+                  <div className="journey-label">Selected route</div>
+                  <h2 id="selected-journey-title" tabIndex={-1}>
+                    {selectedJourney.changes === 0 ? 'Direct journey' : <>Change at {cityName(departure.to)}</>}
                   </h2>
-                  <p style={{ fontSize: 13.5, marginBottom: 14 }}>
-                    {selectedJourney.explain}
-                  </p>
+                  <p>{selectedLegs.map((leg) => leg.serviceId).join(' + ')} <span aria-hidden="true">·</span> {fmtDuration(selectedJourney.duration)}</p>
+                </header>
+                <RouteMap
+                  legs={selectedLegs}
+                  serviceName={selectedLegs.map((leg) => leg.serviceId).join(' + ')}
+                  dep={departure.dep}
+                  suratTime={suratStopTime}
+                  arr={arrival.arr}
+                  firstMileLabel={firstMileLabel}
+                  lastMileLabel={lastMileLabel}
+                  interactive
+                  showDeviceOption={false}
+                />
+                <p className="selected-journey-explanation">{selectedJourney.explain}</p>
 
-                  <RouteMap
-                    legs={selectedJourney.legs}
-                    serviceName={selectedJourney.legs.map((l: any) => l.serviceId).join(' + ')}
-                    dep={selectedJourney.legs[0].dep}
-                    suratTime={suratStopTime}
-                    arr={selectedJourney.legs[selectedJourney.legs.length - 1].arr}
-                    firstMileLabel={firstMileLabel}
-                    lastMileLabel={lastMileLabel}
-                    interactive={true}
-                    showDeviceOption={false}
-                  />
-
-                  {/* Leg-by-leg & door-to-door timeline */}
-                  <div style={{ marginTop: 16, paddingTop: 14, borderTop: '1px solid var(--border-soft)' }}>
-                    <h3 style={{ fontSize: 15, marginBottom: 8 }}>Door-to-door timeline</h3>
-                    <ol className="steps" style={{ fontSize: 14, color: 'var(--text)' }}>
-                      <li>
-                        <strong>Home → {cityName(from)}:</strong>{' '}
+                <section className="selected-journey-section" aria-labelledby="journey-timeline-heading">
+                  <h3 id="journey-timeline-heading">Door to door timeline</h3>
+                  <ol className="journey-timeline">
+                    <li>
+                      <strong>Home to {cityName(from)}</strong>
+                      <p>
                         {selectedJourney.firstMileOption?.mode === 'station'
                           ? 'Already at Boisar East entrance'
                           : selectedJourney.firstMileOption?.reachable === false
                           ? selectedJourney.firstMileOption?.reason
-                          : `Leave home by ${selectedJourney.firstMileOption?.leaveBy || '07:35'} (${selectedJourney.firstMileOption?.name || firstMile})`}
+                          : <>Leave home by {selectedJourney.firstMileOption?.leaveBy || '07:35'} ({selectedJourney.firstMileOption?.name || firstMile})</>}
+                      </p>
+                    </li>
+                    {selectedLegs.map((leg, index) => (
+                      <li key={leg.serviceId + leg.from}>
+                        {index > 0 && selectedJourney.interchange != null && (
+                          <p className="journey-timeline-transfer">{t('results.changeWait', { minutes: selectedJourney.interchange })}</p>
+                        )}
+                        <strong>{leg.serviceId} <span aria-hidden="true">·</span> {leg.railType === 'bullet' ? 'Bullet' : 'Regular'}</strong>
+                        <p>{cityName(leg.from)} <time dateTime={leg.dep}>{leg.dep}</time> → {cityName(leg.to)} <time dateTime={leg.arr}>{leg.arr}</time> <span aria-hidden="true">·</span> {fmtFare(leg.fare)}</p>
                       </li>
-                      {selectedJourney.legs.map((leg: any, idx: number) => (
-                        <li key={idx}>
-                          <strong>
-                            {leg.serviceId} ({leg.railType === 'bullet' ? 'Bullet' : 'Regular'}):
-                          </strong>{' '}
-                          {cityName(leg.from)} {leg.dep} → {cityName(leg.to)} {leg.arr} ({fmtFare(leg.fare)})
-                        </li>
-                      ))}
-                      <li>
-                        <strong>{cityName(to)} → Home:</strong>{' '}
+                    ))}
+                    <li>
+                      <strong>{selectedJourney.lastMileOption?.mode === 'none' ? 'Station arrival' : <>{cityName(to)} to home</>}</strong>
+                      <p>
                         {selectedJourney.lastMileOption?.mode === 'none'
-                          ? `Arrive ${cityName(to)} station at ${selectedJourney.legs[selectedJourney.legs.length - 1].arr}`
-                          : `Exit 2, Bay B → Home arrival ${selectedJourney.lastMileOption?.homeArrival || selectedJourney.legs[selectedJourney.legs.length - 1].arr} (${selectedJourney.lastMileOption?.name || lastMile})`}
-                      </li>
-                    </ol>
-                  </div>
+                          ? <>Arrive at {cityName(to)} station at {arrival.arr}</>
+                          : <>Exit 2, Bay B. Home arrival {selectedJourney.lastMileOption?.homeArrival || arrival.arr} ({selectedJourney.lastMileOption?.name || lastMile}).</>}
+                      </p>
+                    </li>
+                  </ol>
+                </section>
 
-                  <div style={{ marginTop: 16, display: 'flex', justifyContent: 'flex-end' }}>
-                    <button type="button" className="btn" onClick={() => handleContinue(selectedJourney)}>
-                      Continue to seat selection →
-                    </button>
-                  </div>
-                </>
-              ) : (
-                <div className="empty">
-                  <h3>Select a journey</h3>
-                  <p>Pick an available option on the left to inspect its corridor route and timeline.</p>
-                </div>
-              )}
-            </div>
+                <section className="selected-journey-section" aria-labelledby="journey-fare-heading">
+                  <h3 id="journey-fare-heading">Fare breakdown</h3>
+                  <dl className="journey-fares">
+                    <div><dt>{t('results.railPayable')}</dt><dd>{fmtFare(selectedJourney.railFare)}</dd></div>
+                    {selectedJourney.externalFareEstimate > 0 && (
+                      <>
+                        <div><dt>Feeder travel (est.)</dt><dd>{fmtFare(selectedJourney.externalFareEstimate)}</dd></div>
+                        <div><dt>{t('results.doorTotal')}</dt><dd>{fmtFare(selectedJourney.doorTotal)}</dd></div>
+                      </>
+                    )}
+                  </dl>
+                </section>
+
+                <button type="button" className="btn selected-journey-next" onClick={() => handleContinue(selectedJourney)}>
+                  {t('results.continueSeats')} <span aria-hidden="true">→</span>
+                </button>
+              </section>
+            )}
           </div>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 }

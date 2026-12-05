@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useApp } from '../context/AppContext';
+import './travel.css';
 import Alerts from '../components/Alerts';
 
 const STOPS: Record<string, string> = {
@@ -141,24 +142,22 @@ export default function Arrival({ id, navigate }: { id: string; navigate: (to: s
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-      <section className="card" aria-label="Arrival and onward travel">
-        <div className="section">
+    <div className="travel-page">
+      <section className="travel-section" aria-label="Arrival and onward travel">
+        <div className="travel-sign">
           <div>
-            <div className="eyebrow">
-              {t('arrival.title', { exit: exitLabel, bay: pickupBay })} · {destinationName} · {actualArr}
+            <h1>{exitLabel} · {pickupBay}</h1>
+            <p className="travel-sign-context">
+              {destinationName} · {t('arrival.title', { exit: exitLabel, bay: pickupBay })} at {actualArr} IST
               {delayMinutes > 0 ? ` (+${delayMinutes} min)` : ''}
-            </div>
-            <h1 style={{ marginBottom: 4 }}>
-              {exitLabel} · {pickupBay}
-            </h1>
-            <p className="route">
+            </p>
+            <p className="travel-sign-route">
               {lang === 'en'
                 ? `${exitWalk}-minute exit walk to pickup bay · Final destination: ${lastMile?.to || 'Sample home, Ahmedabad'}`
                 : `${t('arrival.exitWalk', { min: exitWalk })} (${exitWalk} min) · ${lastMile?.to || 'Sample home, Ahmedabad'}`}
             </p>
           </div>
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <div className="travel-sign-actions">
             <button
               type="button"
               className={speaking ? 'btn' : 'btn-ghost'}
@@ -176,7 +175,7 @@ export default function Arrival({ id, navigate }: { id: string; navigate: (to: s
           </div>
         </div>
 
-        <div className="card-body">
+        <div className="travel-body">
           {missedBus && (
             <div className="status warn" role="status" style={{ marginTop: 0, marginBottom: 16 }}>
               <strong>
@@ -186,13 +185,20 @@ export default function Arrival({ id, navigate }: { id: string; navigate: (to: s
             </div>
           )}
 
-          <div className="grid" style={{ margin: 0 }}>
+          <section className="travel-panel travel-exit" aria-labelledby="exit-directions-title">
+            <h2 id="exit-directions-title">Walk to your pickup point</h2>
+            <ol className="travel-exit-steps">
+              <li><span>From the train</span><strong>{destinationName}</strong></li>
+              <li><span>Follow station signs</span><strong>{exitLabel}</strong></li>
+              <li><span>Pickup · {exitWalk} min walk</span><strong>{pickupBay}</strong></li>
+            </ol>
+          </section>
+
+          <div className="travel-columns travel-columns--arrival">
             {/* Onward public bus */}
-            <div className="breakdown" style={{ marginBottom: 0 }}>
-              <div className="eyebrow">Onward public bus</div>
-              <h2 style={{ marginBottom: 6 }}>
-                {busName} · Departs <span className="tabular">{actualBusDep}</span>
-              </h2>
+            <div className="travel-panel">
+              <h2>{busName} public bus</h2>
+              <p className="travel-departure tabular">Departs at <strong>{actualBusDep} IST</strong></p>
               <div className="breakdown-row">
                 <span>Pickup bay</span>
                 <strong>
@@ -216,9 +222,8 @@ export default function Arrival({ id, navigate }: { id: string; navigate: (to: s
             </div>
 
             {/* Cab handoff */}
-            <div className="breakdown" style={{ marginBottom: 0 }}>
-              <div className="eyebrow">Cab handoff (external)</div>
-              <h2 style={{ marginBottom: 6 }}>{t('arrival.openRapido')}</h2>
+            <div className="travel-panel">
+              <h2>Continue by cab</h2>
               <p style={{ marginBottom: 12 }}>
                 Estimated fare <strong className="tabular">~₹{cabFare}</strong> ·{' '}
                 {cabPickupMin} min pickup + {cabDriveMin} min drive. External fare is not added to
@@ -241,7 +246,7 @@ export default function Arrival({ id, navigate }: { id: string; navigate: (to: s
               >
                 <div>
                   <div style={{ fontSize: 12, color: 'var(--text-muted)', fontWeight: 700 }}>
-                    Copyable pickup point
+                    Pickup point
                   </div>
                   <div style={{ fontWeight: 700 }}>{pickupPoint}</div>
                 </div>

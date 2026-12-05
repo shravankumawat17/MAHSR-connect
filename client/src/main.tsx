@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom/client';
 import App from './App';
 import { AppProvider } from './context/AppContext';
 import './index.css';
+import './passenger-ui.css';
 
 // Surface any client-side JS error visibly instead of a blank page.
 let errorBanner: HTMLElement | null = null;

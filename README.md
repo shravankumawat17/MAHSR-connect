@@ -53,9 +53,8 @@ flowchart LR
 > **Tested environment**: Node.js `v24.18.0`, npm `11.16.0` (Windows PowerShell).
 
 ```bash
-npm install
+npm ci
 npm run check:type
-npm run build
 npm start
 ```
 
@@ -67,6 +66,7 @@ npm start
 
 ## Demo Date & Scenario Reset
 
+- **Golden path replay**: once a trip exists, open `/ticket/<bookingId>?demo=full` to auto-advance the full `08:00 → 11:05` event sequence. A **🎬 Demo Mode** badge appears whenever a sample trip is active.
 - **Default demo date**: `2027-01-29` (`Asia/Kolkata` / IST), starting clock `07:35`.
 - **Available dates**: `2027-01-28` (H1 sold out), `2027-01-29` (default), `2027-01-30`.
 - **Resetting the demo world**:
@@ -90,7 +90,7 @@ All data is wholly simulated from `data/scenario.json` via `data/provider.js`:
 
 ## API Contract
 
-See [contracts.md](file:///C:/Users/Intel/Desktop/projects/mahsr-build-kit/mahsr-build-kit/contracts.md) for full request/response schemas, units, IST date rules, revision semantics, and `400`/`409` error contracts across `GET /api/scenario`, `/api/stations`, `/api/search`, `/api/runs/:id/seats`, `/api/trips/:id`, `/api/trips/:id/events`, and `POST /api/holds`, `/api/bookings`, `/api/guide`, `/api/demo/events`, `/api/demo/reset`.
+See [contracts.md](contracts.md) for full request/response schemas, units, IST date rules, revision semantics, and `400`/`409` error contracts across `GET /api/scenario`, `/api/stations`, `/api/search`, `/api/runs/:id/seats`, `/api/trips/:id`, `/api/trips/:id/events`, and `POST /api/holds`, `/api/bookings`, `/api/guide`, `/api/demo/events`, `/api/demo/reset`.
 
 ---
 

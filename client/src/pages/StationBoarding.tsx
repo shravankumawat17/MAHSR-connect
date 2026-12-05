@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useApp } from '../context/AppContext';
+import './travel.css';
 import Alerts from '../components/Alerts';
 import type { Scenario } from '../types/api';
 
@@ -224,22 +225,20 @@ export default function StationBoarding({
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-      <section className="card" aria-label="Station and boarding directions">
-        <div className="section">
+    <div className="travel-page">
+      <section className="travel-section" aria-label="Station and boarding directions">
+        <div className="travel-sign">
           <div>
-            <div className="eyebrow">
-              {lang === 'en'
-                ? `Boisar station · ${leg?.serviceId || 'H1'} · Boarding closes ${boardingCloses}`
-                : `${t('station.title', { platform })} · ${leg?.serviceId || 'H1'} · ${boardingCloses}`}
-            </div>
-            <h1 style={{ marginBottom: 4 }}>
+            <h1>
               {lang === 'en'
                 ? `Platform ${platform} · Zone ${zone}`
                 : `${t('trip.platformZone', { platform, zone })} (${platform} · ${zone})`}
             </h1>
-            <p className="route tabular">
-              Coach {bookedCoach} · Seat {bookedSeat} ·{' '}
+            <p className="travel-sign-context">
+              {lang === 'en' ? 'Boisar station' : t('station.title', { platform })} · Train {leg?.serviceId || 'H1'} · Coach {bookedCoach} · Seat {bookedSeat}
+            </p>
+            <p className="travel-sign-route tabular">
+              Boarding closes {boardingCloses} IST ·{' '}
               {accessible
                 ? lang === 'en'
                   ? `${walkMinutes} min walk · ${marginMinutes} min spare`
@@ -247,7 +246,10 @@ export default function StationBoarding({
                 : 'Assistance required'}
             </p>
           </div>
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <div className="travel-sign-actions">
+            <button type="button" className="btn" disabled={boardingBusy} onClick={onBoard}>
+              {boardingBusy ? 'Boarding…' : t('station.imOnBoard')}
+            </button>
             <button
               type="button"
               className={speaking ? 'btn' : 'btn-ghost'}
@@ -265,7 +267,7 @@ export default function StationBoarding({
           </div>
         </div>
 
-        <div className="card-body">
+        <div className="travel-body">
           {uniqueLegs.length > 1 && (
             <div
               role="group"
@@ -314,17 +316,72 @@ export default function StationBoarding({
             </div>
           )}
 
-          <div className="grid" style={{ margin: 0 }}>
-            {/* Left column: Indoor SVG diagram + amenities */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 14, minWidth: 0 }}>
-              <div className="map-wrap">
+          <div className="travel-station-layout">
+            <section className="travel-panel travel-station-steps" aria-labelledby="station-steps-title">
+              <h2 id="station-steps-title">Walking directions</h2>
+              <div className="travel-station-controls">
+                <label
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 10,
+                    cursor: 'pointer',
+                    fontWeight: 600,
+                    minHeight: 44,
+                  }}
+                >
+                  <input
+                    type="checkbox"
+                    checked={stepFree}
+                    onChange={(e) => setStepFree(e.target.checked)}
+                    style={{ width: 18, height: 18, accentColor: 'var(--teal)' }}
+                  />
+                  Step-free route
+                </label>
+              </div>
+
+              {accessible ? (
+                <ol className="steps">
+                  {orderedSteps.map((step) => <li key={step}>{step}</li>)}
+                </ol>
+              ) : (
+                <p className="travel-route-blocked">Request assistance at the Help Desk.</p>
+              )}
+              <div className="status" style={{ marginTop: 0 }} aria-live="polite">
+                <strong>Instruction text:</strong> {lastSpoken || spokenText}
+                {!ttsSupported && ' (Speech synthesis unavailable — text fallback active.)'}
+              </div>
+              <details className="travel-simulation">
+                <summary>Simulate a station change</summary>
+                <div className="travel-cluster">
+                  <button
+                    type="button"
+                    className="btn-outline"
+                    onClick={() => demoActions.changePlatform(id)}
+                  >
+                    {platform === 1 ? 'Simulate Platform 2 change' : 'Restore Platform 1'}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-outline"
+                    onClick={() => demoActions.toggleLift(id)}
+                  >
+                    {liftClosed ? 'Reopen lift' : 'Simulate lift closed'}
+                  </button>
+                </div>
+              </details>
+            </section>
+            <section className="travel-panel travel-station-map" aria-labelledby="station-map-title">
+              <h2 id="station-map-title">Station map</h2>
+              <p className="travel-subheading">East entrance to Platform {platform}, Zone {zone}</p>
+              <div className="map-wrap" tabIndex={0} role="region" aria-label="Scrollable station map">
                 <svg
                   className="station-svg"
                   viewBox="0 0 720 310"
                   role="img"
                   aria-label={`Boisar station indoor map showing route from East entrance to Platform ${platform} Zone ${zone}`}
                 >
-                  <rect width="720" height="310" fill="#F3F5ED" />
+                  <rect width="720" height="310" fill="#f3f6fb" />
 
                   {/* Platform bars */}
                   <rect
@@ -333,11 +390,11 @@ export default function StationBoarding({
                     width="210"
                     height="46"
                     rx="10"
-                    fill={platform === 1 ? '#e2f2ed' : '#e9ecea'}
-                    stroke={platform === 1 ? '#00665F' : '#cad4d8'}
+                    fill={platform === 1 ? '#e7effc' : '#e9eef5'}
+                    stroke={platform === 1 ? '#1955bb' : '#cbd6e5'}
                     strokeWidth="2"
                   />
-                  <text x="585" y="28" textAnchor="middle" fontSize="12" fontWeight="700" fill="#132744">
+                  <text x="585" y="28" textAnchor="middle" fontSize="12" fontWeight="700" fill="#10233f">
                     Platform 1 (Gate 1)
                   </text>
 
@@ -347,11 +404,11 @@ export default function StationBoarding({
                     width="210"
                     height="46"
                     rx="10"
-                    fill={platform === 2 ? '#e2f2ed' : '#e9ecea'}
-                    stroke={platform === 2 ? '#00665F' : '#cad4d8'}
+                    fill={platform === 2 ? '#e7effc' : '#e9eef5'}
+                    stroke={platform === 2 ? '#1955bb' : '#cbd6e5'}
                     strokeWidth="2"
                   />
-                  <text x="585" y="302" textAnchor="middle" fontSize="12" fontWeight="700" fill="#132744">
+                  <text x="585" y="302" textAnchor="middle" fontSize="12" fontWeight="700" fill="#10233f">
                     Platform 2 (Gate 2)
                   </text>
 
@@ -379,8 +436,8 @@ export default function StationBoarding({
                           blocked
                             ? '#d8c5c5'
                             : onPath
-                            ? '#00665F'
-                            : '#cfd8d4'
+                            ? '#1955bb'
+                            : '#cbd6e5'
                         }
                         strokeWidth={onPath ? 5 : 2.5}
                         strokeDasharray={blocked ? '4 4' : undefined}
@@ -399,7 +456,7 @@ export default function StationBoarding({
                     const isAmenity = ['help', 'water', 'wc', 'parking', 'taxi'].includes(n);
 
                     let fill = '#ffffff';
-                    let stroke = '#556C73';
+                    let stroke = '#657995';
                     let r = 8;
 
                     if (isTarget) {
@@ -407,8 +464,8 @@ export default function StationBoarding({
                       stroke = '#8E631D';
                       r = 12;
                     } else if (isPlat) {
-                      fill = '#334D53';
-                      stroke = '#132744';
+                      fill = '#405678';
+                      stroke = '#10233f';
                       r = 9;
                     } else if (n === 'east') {
                       fill = '#2065bd';
@@ -419,12 +476,12 @@ export default function StationBoarding({
                       stroke = '#8a1f1f';
                       r = 10;
                     } else if (isPath) {
-                      fill = '#00665F';
+                      fill = '#1955bb';
                       stroke = '#ffffff';
                       r = 9;
                     } else if (isAmenity) {
-                      fill = '#FAF8F3';
-                      stroke = '#00665F';
+                      fill = '#f3f6fb';
+                      stroke = '#1955bb';
                       r = 8;
                     } else if (isStairs && stepFree) {
                       fill = '#eceff1';
@@ -453,7 +510,7 @@ export default function StationBoarding({
                           y={isPlat ? y + 4 : y + 20}
                           textAnchor="middle"
                           fontSize={isPlat ? 11 : 11.5}
-                          fill={isTarget ? '#132744' : isPlat ? '#ffffff' : '#132744'}
+                          fill={isTarget ? '#10233f' : isPlat ? '#ffffff' : '#10233f'}
                           fontWeight={isTarget || isPath || n === 'east' ? 700 : 500}
                         >
                           {labelText}
@@ -480,7 +537,7 @@ export default function StationBoarding({
 
               {/* Amenities strip */}
               <div className="breakdown" style={{ marginBottom: 0 }}>
-                <div className="eyebrow">Station amenities</div>
+                <h3>Station amenities</h3>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                   {Object.entries(amenities).map(([key, item]: [string, any]) => (
                     <span key={key} className="chip">
@@ -521,134 +578,53 @@ export default function StationBoarding({
                   </figcaption>
                 </figure>
               )}
-            </div>
-
-            {/* Right column: Controls, Coach Strip, Ordered Steps, Board Action */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 14, minWidth: 0 }}>
-              {/* Accessibility & Simulation Controls */}
-              <div className="breakdown" style={{ marginBottom: 0 }}>
-                <label
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 10,
-                    cursor: 'pointer',
-                    fontWeight: 600,
-                    minHeight: 44,
-                  }}
+            </section>
+            <section className="travel-panel travel-station-coaches" aria-labelledby="station-coach-title">
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  gap: 8,
+                  flexWrap: 'wrap',
+                }}
+              >
+                <h2 id="station-coach-title">Coaches on Platform {platform}</h2>
+                <button
+                  type="button"
+                  className="btn-outline"
+                  style={{ padding: '4px 10px', fontSize: 12.5 }}
+                  onClick={() => setReverseOrder((r) => !r)}
                 >
-                  <input
-                    type="checkbox"
-                    checked={stepFree}
-                    onChange={(e) => setStepFree(e.target.checked)}
-                    style={{ width: 18, height: 18, accentColor: 'var(--teal)' }}
-                  />
-                  Step-free route (lift, exclude stairs)
-                </label>
-
-                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
-                  <button
-                    type="button"
-                    className="btn-outline"
-                    style={{ fontSize: 13 }}
-                    onClick={() => demoActions.changePlatform(id)}
-                  >
-                    {platform === 1 ? 'Simulate Platform 2 change' : 'Restore Platform 1'}
-                  </button>
-                  <button
-                    type="button"
-                    className="btn-outline"
-                    style={{ fontSize: 13 }}
-                    onClick={() => demoActions.toggleLift(id)}
-                  >
-                    {liftClosed ? 'Reopen lift' : 'Simulate lift closed'}
-                  </button>
-                </div>
+                  {reverseOrder ? 'Standard order' : 'Reverse coach order'}
+                </button>
               </div>
-
-              {/* Coach formation strip */}
-              <div className="breakdown" style={{ marginBottom: 0 }}>
-                <div
-                  style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    gap: 8,
-                    flexWrap: 'wrap',
-                  }}
-                >
-                  <div className="eyebrow" style={{ marginBottom: 0 }}>
-                    Coach formation · Platform {platform}
-                  </div>
-                  <button
-                    type="button"
-                    className="btn-outline"
-                    style={{ padding: '4px 10px', fontSize: 12.5 }}
-                    onClick={() => setReverseOrder((r) => !r)}
-                  >
-                    {reverseOrder ? 'Standard order' : 'Reverse coach order'}
-                  </button>
-                </div>
-                <div className="strip" aria-label="Coach to zone mapping">
-                  {cars.map((c, idx) => {
-                    const z = zoneOrder[idx] || '?';
-                    const active = c === bookedCoach;
-                    return (
-                      <div
-                        key={c}
-                        className={`zone ${active ? 'active' : ''}`}
-                        aria-current={active ? 'true' : undefined}
-                      >
-                        <div>{c}</div>
-                        <b className="tabular">{z}</b>
-                      </div>
-                    );
-                  })}
-                </div>
-                <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>
-                  Coach <strong>{bookedCoach}</strong> → <strong>Zone {zone}</strong> · Seat{' '}
-                  <strong>{bookedSeat}</strong>
-                  {previousPlatform != null && previousPlatform !== platform && (
-                    <span style={{ marginLeft: 8, textDecoration: 'line-through' }}>
-                      (was P{previousPlatform})
-                    </span>
-                  )}
-                </div>
+              <div className="strip" aria-label="Coach to zone mapping">
+                {cars.map((c, idx) => {
+                  const z = zoneOrder[idx] || '?';
+                  const active = c === bookedCoach;
+                  return (
+                    <div
+                      key={c}
+                      className={`zone ${active ? 'active' : ''}`}
+                      aria-current={active ? 'true' : undefined}
+                    >
+                      <div>{c}</div>
+                      <b className="tabular">{z}</b>
+                    </div>
+                  );
+                })}
               </div>
-
-              {/* Equivalent ordered step list */}
-              <div className="breakdown" style={{ marginBottom: 0 }}>
-                <div className="eyebrow">Ordered boarding steps</div>
-                {accessible ? (
-                  <ol className="steps" style={{ fontSize: 14.5 }}>
-                    {orderedSteps.map((step, i) => (
-                      <li key={i}>{step}</li>
-                    ))}
-                  </ol>
-                ) : (
-                  <p style={{ color: '#8a1f1f', fontWeight: 600 }}>
-                    Step-free route blocked (lift closed). Request assistance at the Help Desk.
-                  </p>
+              <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>
+                Coach <strong>{bookedCoach}</strong> → <strong>Zone {zone}</strong> · Seat{' '}
+                <strong>{bookedSeat}</strong>
+                {previousPlatform != null && previousPlatform !== platform && (
+                  <span style={{ marginLeft: 8, textDecoration: 'line-through' }}>
+                    (was P{previousPlatform})
+                  </span>
                 )}
               </div>
-
-              {/* Voice text fallback */}
-              <div className="status" style={{ marginTop: 0 }} aria-live="polite">
-                <strong>Instruction text:</strong> {lastSpoken || spokenText}
-                {!ttsSupported && ' (Speech synthesis unavailable — text fallback active.)'}
-              </div>
-
-              {/* Board action */}
-              <button
-                type="button"
-                className="btn"
-                disabled={boardingBusy}
-                onClick={onBoard}
-                style={{ width: '100%' }}
-              >
-                {boardingBusy ? 'Boarding…' : t('station.imOnBoard')}
-              </button>
-            </div>
+            </section>
           </div>
         </div>
       </section>

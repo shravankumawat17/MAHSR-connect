@@ -1,0 +1,1 @@
+{"journeyId":"H1","date":"2027-01-29","ownerSession":"test-session-1","seats":[{"serviceId":"H1","segmentIndex":0,"coach":"E1","seat":"1A","classId":"EC","from":"BSR","to":"ADI","dep":"08:30","arr":"11:00"}],"ttlMinutes":10}

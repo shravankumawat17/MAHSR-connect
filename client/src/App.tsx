@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { useApp } from './context/AppContext';
+import { DEMO_SEQUENCE, useApp } from './context/AppContext';
 import { LANG_LABELS, type Lang } from './i18n/translations';
 import Home from './pages/Home';
 import Search from './pages/Search';
@@ -97,7 +97,10 @@ function A11yToggle() {
         title="Toggle high contrast mode"
         aria-label={`High contrast ${a11y.highContrast ? 'on' : 'off'}`}
       >
-        <span aria-hidden="true">👁️</span>
+        <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" strokeWidth="2" />
+          <path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor" />
+        </svg>
         <span className="a11y-btn-label">Contrast</span>
       </button>
       <button
@@ -108,7 +111,6 @@ function A11yToggle() {
         title={`Font size: ${a11y.fontScale} (click to cycle)`}
         aria-label={`Font size ${a11y.fontScale}, cycle`}
       >
-        <span aria-hidden="true">🔤</span>
         <span>{fontLabel}</span>
       </button>
       <button
@@ -119,7 +121,10 @@ function A11yToggle() {
         title="Toggle step-free routing preference"
         aria-label={`Step-free routing ${a11y.stepFree ? 'on' : 'off'}`}
       >
-        <span aria-hidden="true">♿</span>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M16 18a6 6 0 1 1-9-7m3-3 1 6h6l3 6 2-1M11 11h5" />
+          <circle cx="10" cy="4" r="1" fill="currentColor" />
+        </svg>
         <span className="a11y-btn-label">Step-Free</span>
       </button>
     </div>
@@ -127,22 +132,53 @@ function A11yToggle() {
 }
 
 export default function App() {
-  const { ready, activeTripId, demoState, speak, stopSpeaking, speaking, ttsSupported, lang, setLang, t, user } = useApp();
-  const [pathname, setPathname] = useState(window.location.pathname);
+  const { ready, activeTripId, demoState, demoActions, speak, stopSpeaking, speaking, ttsSupported, lang, setLang, t, user } = useApp();
+  const [location, setLocation] = useState(() => ({
+    pathname: window.location.pathname,
+    search: window.location.search,
+  }));
+  const { pathname, search } = location;
   const mainRef = useRef<HTMLElement>(null);
   const isFirstRender = useRef(true);
+  const demoStepRunning = useRef(false);
+  const [demoError, setDemoError] = useState('');
+  const [demoPulse, setDemoPulse] = useState(0);
+  const fullDemo = new URLSearchParams(search).get('demo') === 'full';
 
   const navigate = useCallback((to: string) => {
     window.history.pushState({}, '', to);
-    setPathname(window.location.pathname);
+    setLocation({ pathname: window.location.pathname, search: window.location.search });
     window.scrollTo(0, 0);
   }, []);
 
   useEffect(() => {
-    const onPop = () => setPathname(window.location.pathname);
+    const onPop = () => setLocation({ pathname: window.location.pathname, search: window.location.search });
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
   }, []);
+
+  useEffect(() => {
+    document.documentElement.lang = lang;
+  }, [lang]);
+
+  useEffect(() => {
+    if (!ready || !fullDemo || !pathname.startsWith('/ticket/') || !activeTripId || demoError) return;
+    if (decodeURIComponent(pathname.slice('/ticket/'.length)) !== activeTripId) return;
+    if (demoState.stageIndex >= DEMO_SEQUENCE.length) return;
+    if (demoStepRunning.current) return;
+    const timer = window.setTimeout(async () => {
+      demoStepRunning.current = true;
+      try {
+        await demoActions.nextEvent(activeTripId);
+      } catch (error) {
+        setDemoError(error instanceof Error ? error.message : 'Demo sequence failed');
+      } finally {
+        demoStepRunning.current = false;
+        setDemoPulse((pulse) => pulse + 1);
+      }
+    }, 500);
+    return () => window.clearTimeout(timer);
+  }, [ready, pathname, fullDemo, activeTripId, demoState.stageIndex, demoActions, demoError, demoPulse]);
 
   useEffect(() => {
     if (!ready) return;
@@ -158,7 +194,7 @@ export default function App() {
       }
       target.focus({ preventScroll: true });
     }
-  }, [pathname, ready]);
+  }, [pathname, search, ready]);
 
   if (!ready) return null;
 
@@ -166,7 +202,7 @@ export default function App() {
   const tripId = activeTripId || sessionStorage.getItem('mahsr_booking_id');
   const tripHref = tripId ? `/trip/${tripId}` : '/trip';
 
-  const isSearchActive = pathname === '/' || pathname === '/search' || pathname === '/results';
+  const isSearchActive = ['/', '/search', '/results', '/seat', '/review'].includes(pathname);
   const isPlanActive = pathname === '/plan' || pathname === '/guide';
   const isTripActive =
     pathname.startsWith('/trip') ||
@@ -175,6 +211,13 @@ export default function App() {
     pathname.startsWith('/arrival') ||
     pathname.startsWith('/ticket');
   const isFullBleedSearch = pathname === '/' || pathname === '/search';
+  const bookingSteps = [
+    { path: '/results', label: t('booking.trains') },
+    { path: '/seat', label: t('booking.seats') },
+    { path: '/review', label: t('booking.review') },
+    { path: '/ticket', label: t('booking.ticket') },
+  ];
+  const bookingStep = bookingSteps.findIndex(({ path }) => pathname === path || pathname.startsWith(path + '/'));
 
   const handleVoiceToggle = () => {
     if (!ttsSupported) {
@@ -213,32 +256,16 @@ export default function App() {
         >
           <svg viewBox="0 0 38 22" width="38" height="22" aria-hidden="true">
             <path
-              fill="#00665F"
+              fill="var(--brand-mark)"
               d="M2 16C13 12 22 2 33 5c2.5.8 4 3 4.5 6.5-8-4.5-15-4-23 0L3 18Z"
             />
             <path
-              fill="#F7B53B"
+              fill="var(--brand-stripe)"
               d="M4 20c12-3 19-11 31-8-8.5-.5-14.5 6.5-24 8Z"
             />
           </svg>
           <span>MAHSR Connect</span>
         </a>
-
-        <span
-          className="sample-pill hide-on-phone"
-          style={{
-            fontSize: 12,
-            fontWeight: 600,
-            color: 'var(--text-muted)',
-            background: 'var(--bg)',
-            border: '1px solid var(--border)',
-            borderRadius: 999,
-            padding: '2px 10px',
-            whiteSpace: 'nowrap',
-          }}
-        >
-          {t('nav.sampleJourney')}
-        </span>
 
         <nav className="nav" aria-label="Primary navigation">
           <a
@@ -280,6 +307,7 @@ export default function App() {
             className="nav-link utility"
             onClick={handleVoiceToggle}
             aria-pressed={speaking}
+            aria-label={speaking ? 'Stop voice guide' : t('nav.voiceGuide')}
             title={speaking ? 'Stop voice guide' : 'Read current page summary aloud'}
             style={{ gap: 6 }}
           >
@@ -300,7 +328,12 @@ export default function App() {
           <DemoControls tripId={tripId || undefined} navigate={navigate} />
         </nav>
 
-        <div className="header-right" style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0, flexWrap: 'wrap' }}>
+        <div className="header-right">
+          {activeTripId && (
+            <span className="demo-mode-badge" title="Sample trip data">
+              🎬 Demo Mode
+            </span>
+          )}
           <A11yToggle />
           <button
             type="button"
@@ -308,20 +341,6 @@ export default function App() {
             onClick={() => navigate('/login')}
             aria-label={user ? `Account: ${user.name}` : 'Sign in with Google Demo'}
             title={user ? `${user.name} (${user.email})` : 'Sign in with Google (Demo)'}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              minHeight: 44,
-              padding: '4px 10px',
-              borderRadius: 999,
-              border: '1px solid var(--border)',
-              background: user ? 'var(--teal-soft)' : '#fff',
-              color: user ? 'var(--teal-dark)' : 'var(--navy)',
-              fontSize: 12.5,
-              fontWeight: 700,
-              gap: 6,
-              whiteSpace: 'nowrap',
-            }}
           >
             {user ? (
               <>
@@ -362,20 +381,27 @@ export default function App() {
         </div>
       </header>
 
-      <style>{`
-        @media (max-width: 720px) {
-          .hide-on-phone { display: none !important; }
-          .nav { width: auto !important; justify-content: flex-end !important; }
-        }
-      `}</style>
-
       <main
         ref={mainRef}
         id="main-content"
         tabIndex={-1}
-        style={isFullBleedSearch ? { maxWidth: 'none', padding: 0 } : undefined}
+        className={isFullBleedSearch ? 'main-full-bleed' : undefined}
       >
-        <Component {...params} navigate={navigate} />
+        {demoError && <div className="status error" role="alert">{demoError}</div>}
+        {bookingStep >= 0 && (
+          <ol className="booking-progress" aria-label={t('booking.progress')}>
+            {bookingSteps.map((step, index) => (
+              <li
+                key={step.path}
+                aria-current={index === bookingStep ? 'step' : undefined}
+                className={index < bookingStep ? 'is-complete' : undefined}
+              >
+                {step.label}
+              </li>
+            ))}
+          </ol>
+        )}
+        <Component key={pathname === '/results' || pathname === '/search' ? search : undefined} {...params} navigate={navigate} />
       </main>
 
       <nav className="mobile-bottom-nav" aria-label="Mobile navigation">

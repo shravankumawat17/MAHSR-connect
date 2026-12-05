@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { useApp } from '../context/AppContext';
+import './travel.css';
 import { api } from '../services/api';
 import { ALL_STATION_CODES, translateStation } from '../i18n/translations';
 
@@ -85,158 +86,143 @@ export default function Guide({ navigate }: { navigate: (to: string) => void }) 
     navigate('/results?' + sp.toString());
   };
 
+  const askSuggestion = (suggestion: string) => {
+    setQuery(suggestion);
+    ask(suggestion);
+  };
+
   return (
-    <div className="wrap" style={{ maxWidth: 820 }}>
-      <div className="eyebrow">Voice &amp; text guide</div>
-      <h1>Voice guide</h1>
-      <p style={{ marginBottom: 20 }}>
-        {tripId ? `Active trip ${tripId.slice(0, 10)}` : 'No active trip yet'} · Typed input works without a microphone.
-      </p>
+    <div className="travel-page">
+      <header className="travel-sign travel-guide-sign">
+        <div>
+          <h1>Voice guide</h1>
+          <p className="travel-sign-context">Ask about your trip or find a train.</p>
+          <p className="travel-sign-route">
+            {tripId ? `Active trip ${tripId.slice(0, 10)}` : 'No active trip yet'} · You can type a question.
+          </p>
+        </div>
+      </header>
 
-      <div className="card">
-        <div className="card-body">
-          <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-            <input
-              ref={inputRef}
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') ask(query);
-              }}
-              placeholder="Ask: Which platform? · How do I get there? · Boisar to Ahmedabad on 29 Jan"
-              style={{ flex: 1, minWidth: 220 }}
-            />
-            <button type="button" className="btn" disabled={busy || !query.trim()} onClick={() => ask(query)}>
-              {busy ? 'Checking…' : 'Ask'}
-            </button>
-          </div>
-
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12 }}>
-            {(followups.length > 0 ? followups : tripChips).map((c) => (
-              <button
-                key={c}
-                type="button"
-                className="btn-outline"
-                onClick={() => {
-                  setQuery(c);
-                  ask(c);
-                }}
-                style={{ padding: '6px 12px', fontSize: 13 }}
-              >
-                {c}
-              </button>
-            ))}
-            {planChips.map((c) => (
-              <button
-                key={c}
-                type="button"
-                className="btn-outline"
-                onClick={() => {
-                  setQuery(c);
-                  ask(c);
-                }}
-                style={{ padding: '6px 12px', fontSize: 13 }}
-              >
-                {c}
-              </button>
-            ))}
-          </div>
-
-          <div className="breakdown" style={{ marginTop: 16 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 8 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                  Guide response
-                </span>
-                {(provider === 'nemotron-3.5-super-vl' || provider === 'rules') && (
-                  <span
-                    style={{
-                      display: 'inline-block',
-                      fontSize: 11.5,
-                      fontWeight: 600,
-                      color: 'var(--text-muted)',
-                      background: 'var(--bg)',
-                      border: '1px solid var(--border)',
-                      borderRadius: 999,
-                      padding: '2px 10px',
-                    }}
-                  >
-                    {provider === 'nemotron-3.5-super-vl' ? 'Nemotron 3.5 Super VL · Grounded' : 'Grounded rules'}
-                  </span>
-                )}
+      <div className="travel-guide-layout">
+        <div className="travel-stack">
+          <section className="travel-panel" aria-labelledby="guide-question">
+            <h2 id="guide-question">Ask the guide</h2>
+            <form className="guide-form" onSubmit={(event) => {
+              event.preventDefault();
+              if (!busy) ask(query);
+            }}>
+              <label htmlFor="guide-query">Your question</label>
+              <div className="guide-input-row">
+                <input
+                  id="guide-query"
+                  ref={inputRef}
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Which platform?"
+                />
+                <button type="submit" className="btn" disabled={busy || !query.trim()}>
+                  {busy ? 'Checking…' : 'Ask'}
+                </button>
               </div>
-              <div style={{ display: 'flex', gap: 8 }}>
+            </form>
+
+            <div className="guide-response">
+              <div className="guide-response-header">
+                <div>
+                  <h3>Guide response</h3>
+                  {(provider === 'nemotron-3.5-super-vl' || provider === 'rules') && (
+                    <p className="travel-subheading">
+                      {provider === 'nemotron-3.5-super-vl' ? 'Nemotron 3.5 Super VL · Grounded' : 'Grounded rules'}
+                    </p>
+                  )}
+                </div>
                 <button
                   type="button"
-                  className="btn-ghost"
+                  className="btn-outline"
                   disabled={!ttsSupported || (!answer && !speaking)}
                   onClick={() => (speaking ? stopSpeaking() : speak(answer))}
-                  style={{ padding: '4px 12px', fontSize: 13 }}
                 >
-                  {speaking ? 'Stop speaking' : 'Speak'}
+                  {speaking ? 'Stop speaking' : 'Read aloud'}
                 </button>
               </div>
+              <p className="guide-answer" role="status" aria-atomic="true">
+                {busy ? 'Checking your question…' : answer || 'Ask about your current trip or describe a journey to plan.'}
+              </p>
+              {!ttsSupported && <p className="travel-subheading">Speech playback is unavailable in this browser.</p>}
             </div>
-            <div style={{ fontSize: 15, lineHeight: 1.6, whiteSpace: 'pre-wrap' }}>
-              {answer || 'Ask a question about your current trip or describe a journey to plan.'}
-            </div>
-          </div>
 
-          {followup && (
-            <div className="status warn" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-              <span>{followup}</span>
-              {followup.includes('29 Jan') && (
-                <button
-                  type="button"
-                  className="btn"
-                  style={{ padding: '6px 12px', fontSize: 13 }}
-                  onClick={() => applyToResults('2027-01-29')}
-                >
-                  Switch to 29 Jan →
-                </button>
-              )}
-            </div>
-          )}
+            {followup && (
+              <div className="status warn guide-followup">
+                <span role="status">{followup}</span>
+                {followup.includes('29 Jan') && (
+                  <button type="button" className="btn" onClick={() => applyToResults('2027-01-29')}>
+                    Switch to 29 Jan
+                  </button>
+                )}
+              </div>
+            )}
 
-          {parsedFields && (
-            <div style={{ marginTop: 12, padding: 12, background: 'var(--bg)', borderRadius: 10, border: '1px solid var(--border)' }}>
-              <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: 8 }}>
-                Editable journey chips
-              </div>
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-                <span className="chip">{stationName(from)} → {stationName(to)}</span>
-                <select value={date} onChange={(e) => setDate(e.target.value)} aria-label="Travel date" style={{ minHeight: 38 }}>
-                  <option value="2027-01-28">28 Jan 2027</option>
-                  <option value="2027-01-29">29 Jan 2027</option>
-                  <option value="2027-01-30">30 Jan 2027</option>
-                </select>
-                <select value={mode} onChange={(e) => setMode(e.target.value as 'bullet' | 'regular' | 'both')} aria-label="Rail mode" style={{ minHeight: 38 }}>
-                  <option value="bullet">Bullet only</option>
-                  <option value="regular">Regular only</option>
-                  <option value="both">Both</option>
-                </select>
-                <button type="button" className="btn" style={{ padding: '6px 14px', fontSize: 13.5 }} onClick={() => applyToResults()}>
-                  Apply &amp; view results →
-                </button>
-              </div>
-            </div>
-          )}
+            {parsedFields && (
+              <section className="guide-journey" aria-labelledby="guide-journey-title">
+                <h3 id="guide-journey-title">Journey details</h3>
+                <p>{stationName(from)} → {stationName(to)}</p>
+                <div className="travel-cluster">
+                  <select value={date} onChange={(e) => setDate(e.target.value)} aria-label="Travel date">
+                    <option value="2027-01-28">28 Jan 2027</option>
+                    <option value="2027-01-29">29 Jan 2027</option>
+                    <option value="2027-01-30">30 Jan 2027</option>
+                  </select>
+                  <select value={mode} onChange={(e) => setMode(e.target.value as 'bullet' | 'regular' | 'both')} aria-label="Rail mode">
+                    <option value="bullet">Bullet only</option>
+                    <option value="regular">Regular only</option>
+                    <option value="both">Both</option>
+                  </select>
+                  <button type="button" className="btn" onClick={() => applyToResults()}>
+                    Apply &amp; view results
+                  </button>
+                </div>
+              </section>
+            )}
+          </section>
 
           {history.length > 0 && (
-            <div style={{ marginTop: 16, borderTop: '1px solid var(--border-soft)', paddingTop: 12 }}>
-              <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-muted)', marginBottom: 6, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                Recent
-              </div>
-              {history.map((h, i) => (
-                <div key={i} style={{ fontSize: 13.5, color: 'var(--text-muted)', marginBottom: 6 }}>
-                  <strong style={{ color: 'var(--teal)' }}>Q:</strong> {h.q}
-                  <br />
-                  <strong style={{ color: 'var(--text)', marginLeft: 12 }}>A:</strong> {h.a}
-                </div>
-              ))}
-            </div>
+            <section className="travel-panel guide-history" aria-labelledby="guide-history-title">
+              <h2 id="guide-history-title">Recent questions</h2>
+              <dl>
+                {history.map(({ q, a }, index) => (
+                  <div key={index}>
+                    <dt>{q}</dt>
+                    <dd>{a}</dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
           )}
         </div>
+
+        <aside className="travel-panel guide-suggestions" aria-labelledby="guide-suggestions-title">
+          <h2 id="guide-suggestions-title">Suggested questions</h2>
+          <section aria-labelledby="guide-trip-suggestions">
+            <h3 id="guide-trip-suggestions">{followups.length > 0 ? 'Follow-up questions' : 'For your trip'}</h3>
+            <div className="guide-suggestion-list">
+              {(followups.length > 0 ? followups : tripChips).map((suggestion) => (
+                <button key={suggestion} type="button" className="btn-outline" disabled={busy} onClick={() => askSuggestion(suggestion)}>
+                  {suggestion}
+                </button>
+              ))}
+            </div>
+          </section>
+          <section aria-labelledby="guide-plan-suggestions">
+            <h3 id="guide-plan-suggestions">For planning</h3>
+            <div className="guide-suggestion-list">
+              {planChips.map((suggestion) => (
+                <button key={suggestion} type="button" className="btn-outline" disabled={busy} onClick={() => askSuggestion(suggestion)}>
+                  {suggestion}
+                </button>
+              ))}
+            </div>
+          </section>
+        </aside>
       </div>
     </div>
   );

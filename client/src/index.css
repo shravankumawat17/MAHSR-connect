@@ -1,25 +1,40 @@
 /* MAHSR Connect — Design System (design.md + preview/style.css) */
 :root {
-  --bg: #FAF8F3;
+  --brand-blue: #1955bb;
+  --brand-blue-dark: #163f8b;
+  --brand-blue-soft: #e9f0ff;
+  --brand-amber: #f7b53b;
+  --brand-amber-soft: #f4e7c7;
+  --brand-navy: #10233f;
+  --primary: var(--brand-blue);
+  --primary-dark: var(--brand-blue-dark);
+  --primary-soft: var(--brand-blue-soft);
+  --secondary: var(--brand-blue);
+  --secondary-soft: var(--brand-blue-soft);
+  --warning: var(--brand-amber);
+  --ink: var(--brand-navy);
+  --bg: #f1f4f8;
   --panel: #FFFFFF;
-  --border: #dbe2e4;
-  --border-strong: #cad4d8;
-  --border-soft: #e8ece9;
-  --text: #132744;
-  --text-muted: #495E65;
-  --teal: #00665F;
-  --teal-dark: #004e49;
-  --teal-soft: #e2f2ed;
-  --blue: #2065bd;
-  --blue-soft: #E8F0FA;
-  --amber: #F7B53B;
-  --amber-soft: #F4E7C7;
+  --border: #d7e0eb;
+  --border-strong: #adbed1;
+  --border-soft: #e3eaf2;
+  --text: var(--brand-navy);
+  --text-muted: #455b75;
+  --teal: var(--brand-blue);
+  --teal-dark: var(--brand-blue-dark);
+  --teal-soft: var(--brand-blue-soft);
+  --blue: var(--brand-blue);
+  --blue-soft: var(--brand-blue-soft);
+  --amber: var(--brand-amber);
+  --amber-soft: var(--brand-amber-soft);
   --ink-on-amber: #132744;
+  --brand-mark: #143d83;
+  --brand-stripe: #558cf0;
   --radius: 16px;
   --radius-sm: 10px;
   --touch: 44px;
-  --focus: 3px solid #2065bd;
-  --shadow: 0 1px 3px rgba(19, 39, 68, 0.08), 0 4px 12px rgba(19, 39, 68, 0.06);
+  --focus: 3px solid var(--secondary);
+  --shadow: 0 2px 6px rgba(19, 39, 68, 0.07);
   --shadow-lg: 0 16px 48px rgba(19, 39, 68, 0.14);
   --font: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
   --body: 16px;
@@ -63,16 +78,26 @@ html.font-xl li {
 }
 
 html.high-contrast {
+  --brand-blue: #002b7e;
+  --brand-blue-dark: #001c54;
+  --brand-blue-soft: #e7effc;
+  --brand-amber: #ffd600;
+  --brand-navy: #000;
   --text: #000000;
   --text-muted: #1a1a1a;
   --bg: #ffffff;
   --panel: #ffffff;
   --border: #000000;
   --border-strong: #000000;
-  --teal: #004d4a;
-  --teal-dark: #003835;
-  --amber: #b36b00;
-  --ink-on-amber: #ffffff;
+  --teal: var(--brand-blue);
+  --teal-dark: var(--brand-blue-dark);
+  --amber: var(--brand-amber);
+  --ink-on-amber: #000000;
+}
+
+*:focus-visible {
+  outline: var(--focus);
+  outline-offset: 3px;
 }
 
 html.high-contrast * {
@@ -1672,7 +1697,7 @@ div:has(+ .seatgrid) > span:nth-child(3) {
   cursor: grabbing;
 }
 
-.date-range-slider:focus {
+.date-range-slider:focus:not(:focus-visible) {
   outline: none;
 }
 
@@ -2201,6 +2226,26 @@ div:has(+ .seatgrid) > span:nth-child(3) {
   animation: pulseBadge 1.4s ease-in-out infinite;
 }
 
+/* ===== FOCUS-VISIBLE STYLES ===== */
+*:focus-visible {
+  outline: 3px solid var(--secondary);
+  outline-offset: 2px;
+}
+
+.booking-choice:focus-visible,
+.journey-option-select:focus-visible,
+.travel-stage:focus-visible,
+.booking-seat:focus-visible,
+.quota-pill:focus-visible,
+.seg-btn:focus-visible,
+.date-stop-btn:focus-visible,
+.date-month-pill:focus-visible,
+.date-step-btn:focus-visible,
+.route-jump-btn:focus-visible {
+  outline: 3px solid var(--secondary);
+  outline-offset: 2px;
+}
+
 /* ---------- Reduced motion ---------- */
 @media (prefers-reduced-motion: reduce) {
   .pulse {
@@ -2209,14 +2254,41 @@ div:has(+ .seatgrid) > span:nth-child(3) {
   .progress-bar {
     transition: none;
   }
+  .route-train-marker,
   .date-train-glider,
-  .date-rail-thumb-badge {
+  .date-rail-thumb-badge,
+  .date-train-pill,
+  .date-range-slider::-webkit-slider-thumb,
+  .date-range-slider::-moz-range-thumb {
     transition: none;
+    animation: none;
   }
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+}
+
+/* ---------- Toast ---------- */
+@keyframes slideIn {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.booking-toast {
+  animation: slideIn 0.3s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .booking-toast {
+    animation: none;
   }
 }

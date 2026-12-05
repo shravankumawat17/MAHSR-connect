@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { api } from '../services/api';
 import { useApp } from '../context/AppContext';
 import { ALL_STATION_CODES, translateStation } from '../i18n/translations';
+import './journey-planning.css';
 
 const QUICK_PROMPTS = [
   'Boisar to Ahmedabad on 29 Jan',
@@ -10,6 +11,15 @@ const QUICK_PROMPTS = [
   'Step-free Boisar to Ahmedabad',
   'Cheapest Boisar to Ahmedabad',
 ];
+
+const PLANNING_DATES = [
+  ['2027-01-28', 'Thu, 28 Jan 2027'],
+  ['2027-01-29', 'Fri, 29 Jan 2027'],
+  ['2027-01-30', 'Sat, 30 Jan 2027'],
+];
+
+const TRAIN_TYPES = { bullet: 'Bullet only', regular: 'Regular only', both: 'Bullet and regular' };
+const PRIORITIES = { fastest: 'Earliest arrival', cheapest: 'Lowest door to door total', effort: 'Least effort' };
 
 export default function HelpMePlan({ navigate }: { navigate: (to: string) => void }) {
   const { lang } = useApp();
@@ -153,217 +163,183 @@ export default function HelpMePlan({ navigate }: { navigate: (to: string) => voi
   };
 
   return (
-    <div className="wrap" style={{ maxWidth: 820 }}>
-      <div className="eyebrow">Assisted planning</div>
-      <h1>Help me plan</h1>
-      <p style={{ marginBottom: 20 }}>
-        Describe your trip in plain words or tap a suggestion. Recognized values become editable chips before you search.
-      </p>
+    <div className="wrap journey-workspace">
+      <header className="journey-heading">
+        <div>
+          <h1>Help me plan</h1>
+          <p>Describe your trip and check the details before you compare trains.</p>
+        </div>
+      </header>
 
-      <div className="card" style={{ marginBottom: 20 }}>
-        <div className="card-body">
-          <label htmlFor="plan-query" style={{ display: 'block', fontSize: 12, fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 8 }}>
-            Your request
-          </label>
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <input
-              id="plan-query"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') runGuide(query);
+      <div className="plan-layout">
+        <div className="plan-form-column">
+          <section className="card journey-panel" aria-labelledby="plan-request-heading">
+            <h2 id="plan-request-heading">Describe your trip</h2>
+            <form
+              className="plan-prompt"
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (!busy) void runGuide(query);
               }}
-              placeholder="e.g. Boisar to Ahmedabad on 28 Jan under ₹1000"
-              style={{ flex: 1, minWidth: 220 }}
-            />
-            <button type="button" className="btn-outline" disabled={busy || !query.trim()} onClick={() => runGuide(query)}>
-              {busy ? 'Checking…' : 'Check options'}
-            </button>
-            <button type="button" className="btn" disabled={busy || !query.trim()} onClick={() => runGuide(query, true)}>
-              {busy ? 'Planning…' : 'Plan & go to Results →'}
-            </button>
-          </div>
-
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12 }}>
-            {QUICK_PROMPTS.map((p) => (
-              <button
-                key={p}
-                type="button"
-                className="btn-outline"
-                style={{ padding: '6px 12px', fontSize: 13 }}
-                onClick={() => {
-                  setQuery(p);
-                  runGuide(p);
-                }}
-              >
-                {p}
-              </button>
-            ))}
-          </div>
-
-          {spoken && (
-            <div className="call" role="status" style={{ marginBottom: 0 }}>
-              {spoken}
-            </div>
-          )}
-
-          {(provider === 'nemotron-3.5-super-vl' || provider === 'rules') && (
-            <div style={{ marginTop: 8 }}>
-              <span
-                style={{
-                  display: 'inline-block',
-                  fontSize: 11.5,
-                  fontWeight: 600,
-                  color: 'var(--text-muted)',
-                  background: 'var(--bg)',
-                  border: '1px solid var(--border)',
-                  borderRadius: 999,
-                  padding: '2px 10px',
-                }}
-              >
-                {provider === 'nemotron-3.5-super-vl' ? 'Nemotron 3.5 Super VL · Grounded' : 'Grounded rules'}
-              </span>
-            </div>
-          )}
-
-          {followup && (
-            <div className="status warn" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-              <span>{followup}</span>
-              {followup.includes('29 Jan') && (
-                <button
-                  type="button"
-                  className="btn"
-                  style={{ padding: '6px 14px', fontSize: 13.5 }}
-                  onClick={() => {
-                    setDate('2027-01-29');
-                    setFollowup(null);
-                    goToResults('2027-01-29');
-                  }}
-                >
-                  Yes, switch to 29 Jan →
+            >
+              <label htmlFor="plan-query">Your request</label>
+              <input
+                id="plan-query"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="Boisar to Ahmedabad on 28 Jan"
+              />
+              <div className="journey-actions">
+                <button type="submit" className="btn" disabled={busy || !query.trim()}>
+                  {busy ? 'Checking…' : 'Check details'}
                 </button>
+                <button type="button" className="btn-outline" disabled={busy || !query.trim()} onClick={() => runGuide(query, true)}>
+                  Go to results <span aria-hidden="true">→</span>
+                </button>
+              </div>
+            </form>
+
+            <div className="plan-examples">
+              <p>Try an example</p>
+              <div className="journey-actions">
+                {QUICK_PROMPTS.map((prompt) => (
+                  <button
+                    key={prompt}
+                    type="button"
+                    disabled={busy}
+                    className="plan-example"
+                    onClick={() => {
+                      setQuery(prompt);
+                      void runGuide(prompt);
+                    }}
+                  >
+                    {prompt}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div role="status" className={spoken ? 'plan-response' : 'sr-only'}>
+              {spoken || (busy ? 'Checking trip details' : '')}
+              {(provider === 'nemotron-3.5-super-vl' || provider === 'rules') && (
+                <small>{provider === 'nemotron-3.5-super-vl' ? 'Nemotron 3.5 Super VL · Grounded' : 'Grounded rules'}</small>
               )}
             </div>
-          )}
+            {followup && (
+              <div className="status warn plan-followup">
+                <span>{followup}</span>
+                {followup.includes('29 Jan') && (
+                  <button
+                    type="button"
+                    className="btn-outline"
+                    onClick={() => {
+                      setDate('2027-01-29');
+                      setFollowup(null);
+                      goToResults('2027-01-29');
+                    }}
+                  >
+                    Yes, switch to 29 Jan <span aria-hidden="true">→</span>
+                  </button>
+                )}
+              </div>
+            )}
+          </section>
 
-          {hasParsed && (
-            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 14 }}>
-              <button
-                type="button"
-                className="btn"
-                onClick={() => goToResults()}
-                disabled={from === to}
-                style={{ flex: 1, minWidth: 210 }}
-              >
-                Open Results with these details →
-              </button>
-              <button
-                type="button"
-                className="btn-outline"
-                onClick={goToSearch}
-                style={{ flex: 1, minWidth: 210 }}
-              >
-                Open Search form pre-filled →
-              </button>
+          <section className="card journey-panel plan-fields" aria-labelledby="plan-details-heading">
+            <div>
+              <h2 id="plan-details-heading">Trip details</h2>
+              {hasParsed && <p>Review these details or edit them before searching.</p>}
             </div>
-          )}
-        </div>
-      </div>
-
-      {/* Editable chips */}
-      <div className="card">
-        <div className="section">
-          <div>
-            <h2 style={{ marginBottom: 2 }}>Recognized journey fields</h2>
-            <p style={{ fontSize: 13.5 }}>
-              {hasParsed ? 'Edit any chip below before viewing results.' : 'Adjust these chips directly or parse a sentence above.'}
-            </p>
-          </div>
-        </div>
-        <div className="card-body" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-          <div className="field-row">
-            <div className="field" style={{ marginBottom: 0 }}>
-              <label htmlFor="chip-from">From</label>
-              <select id="chip-from" value={from} onChange={(e) => setFrom(e.target.value)}>
-                {ALL_STATION_CODES.map((code) => (
-                  <option key={code} value={code} disabled={code === to}>
-                    {translateStation(lang, code)}
-                  </option>
-                ))}
-              </select>
+            <div className="plan-field-grid">
+              <div className="field">
+                <label htmlFor="chip-from">From</label>
+                <select id="chip-from" value={from} onChange={(event) => setFrom(event.target.value)}>
+                  {ALL_STATION_CODES.map((code) => (
+                    <option key={code} value={code} disabled={code === to}>
+                      {translateStation(lang, code)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="field">
+                <label htmlFor="chip-to">To</label>
+                <select id="chip-to" value={to} onChange={(event) => setTo(event.target.value)}>
+                  {ALL_STATION_CODES.map((code) => (
+                    <option key={code} value={code} disabled={code === from}>
+                      {translateStation(lang, code)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="field">
+                <label htmlFor="chip-date">Date</label>
+                <select id="chip-date" value={date} onChange={(event) => setDate(event.target.value)}>
+                  {!PLANNING_DATES.some(([value]) => value === date) && <option value={date}>{date}</option>}
+                  {PLANNING_DATES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                </select>
+              </div>
+              <div className="field">
+                <label htmlFor="chip-mode">Train type</label>
+                <select id="chip-mode" value={mode} onChange={(event) => setMode(event.target.value as PlannedFields['mode'])}>
+                  {Object.entries(TRAIN_TYPES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                </select>
+              </div>
+              <div className="field">
+                <label htmlFor="chip-budget">Rail budget cap (₹)</label>
+                <input
+                  id="chip-budget"
+                  type="number"
+                  min="0"
+                  step="10"
+                  value={budget}
+                  onChange={(event) => setBudget(event.target.value)}
+                  placeholder="No cap"
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="chip-sort">Sort by</label>
+                <select id="chip-sort" value={sort} onChange={(event) => setSort(event.target.value as PlannedFields['sort'])}>
+                  {Object.entries(PRIORITIES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                </select>
+              </div>
             </div>
-            <div className="field" style={{ marginBottom: 0 }}>
-              <label htmlFor="chip-to">To</label>
-              <select id="chip-to" value={to} onChange={(e) => setTo(e.target.value)}>
-                {ALL_STATION_CODES.map((code) => (
-                  <option key={code} value={code} disabled={code === from}>
-                    {translateStation(lang, code)}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          <div className="field-row-3">
-            <div className="field" style={{ marginBottom: 0 }}>
-              <label htmlFor="chip-date">Date</label>
-              <select id="chip-date" value={date} onChange={(e) => setDate(e.target.value)}>
-                <option value="2027-01-28">Thu, 28 Jan 2027</option>
-                <option value="2027-01-29">Fri, 29 Jan 2027</option>
-                <option value="2027-01-30">Sat, 30 Jan 2027</option>
-              </select>
-            </div>
-            <div className="field" style={{ marginBottom: 0 }}>
-              <label htmlFor="chip-mode">Train type</label>
-              <select id="chip-mode" value={mode} onChange={(e) => setMode(e.target.value as 'bullet' | 'regular' | 'both')}>
-                <option value="bullet">Bullet only</option>
-                <option value="regular">Regular only</option>
-                <option value="both">Both</option>
-              </select>
-            </div>
-            <div className="field" style={{ marginBottom: 0 }}>
-              <label htmlFor="chip-budget">Budget cap (₹)</label>
-              <input
-                id="chip-budget"
-                type="number"
-                min="0"
-                step="10"
-                value={budget}
-                onChange={(e) => setBudget(e.target.value)}
-                placeholder="No cap"
-              />
-            </div>
-          </div>
-
-          <div className="field-row" style={{ alignItems: 'end' }}>
-            <div className="field" style={{ marginBottom: 0 }}>
-              <label htmlFor="chip-sort">Sort by</label>
-              <select id="chip-sort" value={sort} onChange={(e) => setSort(e.target.value as 'fastest' | 'cheapest' | 'effort')}>
-                <option value="fastest">Fastest</option>
-                <option value="cheapest">Cheapest</option>
-                <option value="effort">Least effort</option>
-              </select>
-            </div>
-            <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 14, fontWeight: 600, cursor: 'pointer', minHeight: 42 }}>
-              <input
-                type="checkbox"
-                checked={stepFree}
-                onChange={(e) => setStepFree(e.target.checked)}
-                style={{ width: 18, height: 18, accentColor: 'var(--teal)', minHeight: 'auto' }}
-              />
+            <label className="plan-accessibility">
+              <input type="checkbox" checked={stepFree} onChange={(event) => setStepFree(event.target.checked)} />
               Step-free access required
             </label>
-          </div>
+          </section>
+        </div>
 
-          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', paddingTop: 4 }}>
-            <button type="button" className="btn" onClick={() => goToResults()} disabled={from === to} style={{ flex: 1, minWidth: 200 }}>
-              View matching journeys →
+        <aside className="card journey-panel plan-summary" aria-labelledby="plan-summary-heading">
+          <h2 id="plan-summary-heading">Search summary</h2>
+          <dl className="plan-stations">
+            <div>
+              <dt>From</dt>
+              <dd>{translateStation(lang, from)} <span>{from}</span></dd>
+            </div>
+            <div>
+              <dt>To</dt>
+              <dd>{translateStation(lang, to)} <span>{to}</span></dd>
+            </div>
+          </dl>
+          <dl className="plan-summary-details">
+            <div><dt>Travel date</dt><dd>{PLANNING_DATES.find(([value]) => value === date)?.[1] ?? date}</dd></div>
+            <div><dt>Travellers</dt><dd>1 adult</dd></div>
+            <div><dt>Train type</dt><dd>{TRAIN_TYPES[mode]}</dd></div>
+            <div><dt>Priority</dt><dd>{PRIORITIES[sort]}</dd></div>
+            {budget && <div><dt>Rail budget cap</dt><dd>₹{budget}</dd></div>}
+            {stepFree && <div><dt>Access</dt><dd>Step-free</dd></div>}
+          </dl>
+          {from === to && <p className="status warn">Choose two different stations.</p>}
+          <div className="journey-actions">
+            <button type="button" className="btn" onClick={() => goToResults()} disabled={busy || from === to}>
+              View matching journeys <span aria-hidden="true">→</span>
             </button>
-            <button type="button" className="btn-outline" onClick={goToSearch}>
+            <button type="button" className="btn-outline" disabled={busy} onClick={goToSearch}>
               Edit in full search
             </button>
           </div>
-        </div>
+        </aside>
       </div>
     </div>
   );
