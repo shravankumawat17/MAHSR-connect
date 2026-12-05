@@ -4,7 +4,7 @@
 const { app, ready } = require('../server.js');
 
 module.exports = (req, res) => {
-  ready
+  return ready
     .then(() => app(req, res))
     .catch((error) => {
       console.error('MAHSR API init failed:', error);

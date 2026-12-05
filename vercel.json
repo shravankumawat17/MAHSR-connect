@@ -1,17 +1,15 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "vite",
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "functions": {
-    "api/[...path].js": {
-      "includeFiles": [
-        "data/provider.js",
-        "data/scenario.json",
-        "node_modules/sql.js/dist/sql-wasm.wasm"
-      ]
+    "api/handler.js": {
+      "includeFiles": "{data/scenario.json,node_modules/sql.js/dist/sql-wasm.wasm}"
     }
   },
   "routes": [
+    { "src": "/api(?:/.*)?", "dest": "/api/handler" },
     { "handle": "filesystem" },
     { "src": "/(.*)", "dest": "/index.html" }
   ]

@@ -79,7 +79,7 @@ npm start
 
 #### Vercel (static client + serverless API)
 
-Vercel serves the Vite build from `dist/` and routes `/api/*` to `api/[...path].js`, which runs the same Express app from `server.js` as a serverless function. `vercel.json` also adds the SPA fallback so deep links work. Two constraints apply:
+Vercel serves the Vite build from `dist/` and routes `/api/*` to `api/handler.js`, which runs the same Express app from `server.js` as a serverless function. `vercel.json` also adds the SPA fallback so deep links work. Two constraints apply:
 
 - The SQLite store is written to `/tmp/mahsr.sqlite` (Vercel's filesystem is read-only elsewhere), so it is **per-instance and ephemeral** — a cold start reseeds the demo. This is fine for a walkthrough, but use Render with a persistent disk if bookings must survive.
 - Vercel's **Root Directory must be the repository root**, not `client/`, so it can see `api/`, `data/`, `server.js`, and `vercel.json`.

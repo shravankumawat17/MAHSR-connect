@@ -2150,7 +2150,7 @@ app.get('/*', (req, res) => {
 
 const PORT = process.env.PORT || 3000;
 const ready = openDb();
-// Vercel invokes the exported app through api/[...path].js; it must not bind a port.
+// Vercel invokes the exported app through api/handler.js; it must not bind a port.
 // Locally and on Render (and in tests, which require this file) keep the listener.
 if (!process.env.VERCEL) {
   ready.then(() => {
