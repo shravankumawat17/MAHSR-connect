@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { LANG_LABELS, translate, type Lang } from '../i18n/translations';
 import { api } from '../services/api';
+import { readStoredTheme, THEME_STORAGE_KEY, type ResolvedTheme, type ThemeMode } from '../utils/theme';
 import type {
   DemoEventRequest,
   DemoState,
@@ -78,27 +79,11 @@ const SESSION_ID_KEY = 'mahsr_session_id';
 const LANG_KEY = 'mahsr_lang';
 const USER_KEY = 'mahsr_demo_user';
 const A11Y_KEY = 'mahsr_a11y';
-const THEME_KEY = 'mahsr_theme';
-
-export type ThemeMode = 'light' | 'dark' | 'system';
-export type ResolvedTheme = 'light' | 'dark';
 
 export interface A11yState {
-  highContrast: boolean;
   fontScale: 'normal' | 'large' | 'xl';
   stepFree: boolean;
   reducedMotion: boolean;
-}
-
-function loadThemeMode(): ThemeMode {
-  try {
-    const saved = localStorage.getItem(THEME_KEY);
-    if (saved === 'light' || saved === 'dark' || saved === 'system') return saved;
-  } catch {
-    // ignore
-  }
-  // The app opens in light mode by default; "system" remains available in Settings.
-  return 'light';
 }
 
 function systemPrefersDark(): boolean {
@@ -117,7 +102,6 @@ function loadA11yState(): A11yState {
     if (raw) {
       const parsed = JSON.parse(raw);
       return {
-        highContrast: Boolean(parsed?.highContrast),
         fontScale:
           parsed?.fontScale === 'large' || parsed?.fontScale === 'xl'
             ? parsed.fontScale
@@ -133,7 +117,6 @@ function loadA11yState(): A11yState {
     // ignore
   }
   return {
-    highContrast: false,
     fontScale: 'normal',
     stepFree: false,
     reducedMotion: systemPrefersReducedMotion(),
@@ -253,7 +236,6 @@ export interface AppCtx {
   signInDemoGoogle: (profile?: { name: string; email: string }) => DemoUser;
   signOut: () => void;
   a11y: A11yState;
-  toggleHighContrast: () => void;
   cycleFontScale: () => void;
   toggleStepFree: () => void;
   setStepFreeGlobal: (next: boolean) => void;
@@ -324,7 +306,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   );
 
   // Theme state (light / dark / system), persisted in localStorage.
-  const [themeMode, setThemeModeState] = useState<ThemeMode>(() => loadThemeMode());
+  const [themeMode, setThemeModeState] = useState<ThemeMode>(readStoredTheme);
   const [systemDark, setSystemDark] = useState<boolean>(() => systemPrefersDark());
   const resolvedTheme: ResolvedTheme =
     themeMode === 'system' ? (systemDark ? 'dark' : 'light') : themeMode;
@@ -344,7 +326,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     try {
-      localStorage.setItem(THEME_KEY, themeMode);
+      localStorage.setItem(THEME_STORAGE_KEY, themeMode);
     } catch {
       // ignore
     }
@@ -377,17 +359,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
     if (typeof document !== 'undefined') {
       const root = document.documentElement;
-      root.classList.toggle('high-contrast', a11y.highContrast);
       root.classList.toggle('reduce-motion', a11y.reducedMotion);
       root.classList.remove('font-large', 'font-xl');
       if (a11y.fontScale === 'large') root.classList.add('font-large');
       if (a11y.fontScale === 'xl') root.classList.add('font-xl');
     }
   }, [a11y]);
-
-  const toggleHighContrast = useCallback(() => {
-    setA11y((prev) => ({ ...prev, highContrast: !prev.highContrast }));
-  }, []);
 
   const cycleFontScale = useCallback(() => {
     setA11y((prev) => ({
@@ -779,7 +756,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         signInDemoGoogle,
         signOut,
         a11y,
-        toggleHighContrast,
         cycleFontScale,
         toggleStepFree,
         setStepFreeGlobal,

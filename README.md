@@ -10,7 +10,7 @@ Local-first passenger journey web application for the **Mumbai–Ahmedabad High-
 - **Multi-Class Seat Selection (`EC` / `CC`)**: Executive Chair Car (`E1–E2`, 2×2 rows 1–5, 2.0× fare) and Chair Car (`C1–C8`, 2×2 rows 11–18, 1.0× base fare) with atomic multi-leg holds and idempotent booking.
 - **HMAC-SHA256 QR Verification**: Ticket QR encodes `{ bookingId, hmac, iat }` JSON signed with `MAHSR_QR_SECRET` and verified via `GET /api/tickets/:id/verify`.
 - **Journey Mode Telemetry & Vertical Timeline**: Live speed (`300 km/h` cruise / `320 km/h` max), distance remaining (`508 km` corridor), and 12-station vertical timeline with `prefers-reduced-motion` support.
-- **Global Accessibility Toggles**: Header controls for High Contrast, Font Scale (`16px` / `20px` / `24px`), and Step-Free routing persisted in `localStorage`.
+- **Appearance and accessibility**: Light is the default theme. Settings includes Dark and System themes, text size (`16px` / `20px` / `24px`), and reduced motion. The header includes a Step-Free routing toggle. Preferences are saved in `localStorage`.
 
 ---
 

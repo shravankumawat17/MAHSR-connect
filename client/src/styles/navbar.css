@@ -800,61 +800,61 @@
 }
 
 /* Dark refinements */
-html[data-theme='dark']:not(.high-contrast) .navbar {
+html[data-theme='dark'] .navbar {
   background: rgba(13, 27, 42, 0.82);
   border-bottom-color: var(--border);
   box-shadow: 0 14px 36px -26px rgba(0, 0, 0, 0.9);
 }
 
-html[data-theme='dark']:not(.high-contrast) .brand-name {
+html[data-theme='dark'] .brand-name {
   background: linear-gradient(92deg, #eef6ff 10%, #8ec5ff 95%);
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
 }
 
-html[data-theme='dark']:not(.high-contrast) .brand-mark-glow {
+html[data-theme='dark'] .brand-mark-glow {
   background: radial-gradient(circle at 34% 50%, rgba(90, 155, 216, 0.35), transparent 68%);
 }
 
-html[data-theme='dark']:not(.high-contrast) .navbar-links .nav-link:hover,
-html[data-theme='dark']:not(.high-contrast) .navbar-links .nav-link.active,
-html[data-theme='dark']:not(.high-contrast) .notifications-bell:hover,
-html[data-theme='dark']:not(.high-contrast) .theme-toggle:hover,
-html[data-theme='dark']:not(.high-contrast) .avatar-trigger:hover,
-html[data-theme='dark']:not(.high-contrast) .avatar-trigger.is-open,
-html[data-theme='dark']:not(.high-contrast) .notifications-bell.is-open {
+html[data-theme='dark'] .navbar-links .nav-link:hover,
+html[data-theme='dark'] .navbar-links .nav-link.active,
+html[data-theme='dark'] .notifications-bell:hover,
+html[data-theme='dark'] .theme-toggle:hover,
+html[data-theme='dark'] .avatar-trigger:hover,
+html[data-theme='dark'] .avatar-trigger.is-open,
+html[data-theme='dark'] .notifications-bell.is-open {
   background: var(--brand-blue-soft);
   border-color: var(--brand-blue);
   color: #cfe6ff;
 }
 
-html[data-theme='dark']:not(.high-contrast) .search-shortcut,
-html[data-theme='dark']:not(.high-contrast) .notifications-bell,
-html[data-theme='dark']:not(.high-contrast) .theme-toggle,
-html[data-theme='dark']:not(.high-contrast) .avatar-trigger,
-html[data-theme='dark']:not(.high-contrast) .navbar-burger,
-html[data-theme='dark']:not(.high-contrast) .search-shortcut kbd {
+html[data-theme='dark'] .search-shortcut,
+html[data-theme='dark'] .notifications-bell,
+html[data-theme='dark'] .theme-toggle,
+html[data-theme='dark'] .avatar-trigger,
+html[data-theme='dark'] .navbar-burger,
+html[data-theme='dark'] .search-shortcut kbd {
   background: var(--panel);
   border-color: var(--border-strong);
   color: var(--text);
 }
 
-html[data-theme='dark']:not(.high-contrast) .demo-mode-badge {
+html[data-theme='dark'] .demo-mode-badge {
   background: #3d2b00;
   border-color: #6b4c00;
   color: #ffda87;
 }
 
-html[data-theme='dark']:not(.high-contrast) .unread-dot {
+html[data-theme='dark'] .unread-dot {
   border-color: var(--panel);
 }
 
-html[data-theme='dark']:not(.high-contrast) .notification-icon {
+html[data-theme='dark'] .notification-icon {
   background: var(--brand-blue-soft);
 }
 
-html[data-theme='dark']:not(.high-contrast) .avatar-signout:hover {
+html[data-theme='dark'] .avatar-signout:hover {
   background: #3a1d22;
 }
 

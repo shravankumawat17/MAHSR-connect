@@ -9,13 +9,13 @@ export const THEME_OPTIONS: Array<{
   icon: string;
   description: string;
 }> = [
-  { value: 'light', label: 'Light', icon: '☀️', description: 'Bright, high-contrast daylight palette' },
+  { value: 'light', label: 'Light', icon: '☀️', description: 'Bright palette for daytime travel' },
   { value: 'dark', label: 'Dark', icon: '🌙', description: 'Low-glare palette for night travel' },
   { value: 'system', label: 'System', icon: '🖥️', description: 'Follow your device appearance setting' },
 ];
 
 export function themeModeLabel(mode: ThemeMode): string {
-  return THEME_OPTIONS.find((option) => option.value === mode)?.label ?? 'System';
+  return THEME_OPTIONS.find((option) => option.value === mode)?.label ?? 'Light';
 }
 
 export function nextThemeMode(mode: ThemeMode): ThemeMode {

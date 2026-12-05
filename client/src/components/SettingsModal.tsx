@@ -74,7 +74,6 @@ export function SettingsPanel({ compact = false }: { compact?: boolean }) {
     setThemeMode,
     a11y,
     setReducedMotion,
-    toggleHighContrast,
     cycleFontScale,
     user,
     signOut,
@@ -154,12 +153,6 @@ export function SettingsPanel({ compact = false }: { compact?: boolean }) {
           hint="Turn off page and panel animations."
           checked={a11y.reducedMotion}
           onChange={setReducedMotion}
-        />
-        <Toggle
-          label="High contrast"
-          hint="Stronger borders and a black-on-white palette."
-          checked={a11y.highContrast}
-          onChange={() => toggleHighContrast()}
         />
         <button type="button" className="settings-inline-btn" onClick={cycleFontScale}>
           Text size: <strong>{a11y.fontScale}</strong>

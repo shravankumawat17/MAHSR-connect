@@ -5,24 +5,10 @@ import { useApp } from '../context/AppContext';
  * navbar and now lives in Settings → Appearance so the header stays quiet.
  */
 export default function A11yControls() {
-  const { a11y, toggleHighContrast, toggleStepFree } = useApp();
+  const { a11y, toggleStepFree } = useApp();
 
   return (
     <div className="a11y-toggle" role="group" aria-label="Accessibility controls">
-      <button
-        type="button"
-        className="a11y-btn"
-        aria-pressed={a11y.highContrast}
-        onClick={toggleHighContrast}
-        title="Toggle high contrast mode"
-        aria-label={`High contrast ${a11y.highContrast ? 'on' : 'off'}`}
-      >
-        <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true">
-          <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" strokeWidth="2" />
-          <path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor" />
-        </svg>
-        <span className="a11y-btn-label">Contrast</span>
-      </button>
       <button
         type="button"
         className="a11y-btn"

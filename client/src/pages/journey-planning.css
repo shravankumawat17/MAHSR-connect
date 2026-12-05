@@ -749,16 +749,3 @@ html.font-large .plan-field-grid,
 html.font-xl .plan-field-grid {
   grid-template-columns: minmax(0, 1fr);
 }
-
-html.high-contrast .journey-workspace {
-  --brand-blue: #002b7e;
-  --border: #000;
-  --text-muted: #1a1a1a;
-}
-
-html.high-contrast .journey-option-select:hover,
-html.high-contrast .journey-option.is-selected .journey-option-select {
-  background: #000;
-  color: #fff;
-  border: 2px solid #fff;
-}

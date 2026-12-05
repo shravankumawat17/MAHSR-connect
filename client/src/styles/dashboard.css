@@ -1516,67 +1516,67 @@
 }
 
 /* ---------- Dark refinements ---------- */
-html[data-theme='dark']:not(.high-contrast) .next-trip-route {
+html[data-theme='dark'] .next-trip-route {
   background: linear-gradient(120deg, var(--brand-blue-soft), rgba(30, 58, 95, 0.25));
   border-color: var(--border);
 }
 
-html[data-theme='dark']:not(.high-contrast) .live-chip {
+html[data-theme='dark'] .live-chip {
   background: #173d2f;
   color: #a7f3cf;
 }
 
-html[data-theme='dark']:not(.high-contrast) .live-chip::before {
+html[data-theme='dark'] .live-chip::before {
   background: #4ade80;
 }
 
-html[data-theme='dark']:not(.high-contrast) .status-pill.is-completed,
-html[data-theme='dark']:not(.high-contrast) .badge-earned-tag,
-html[data-theme='dark']:not(.high-contrast) .settings-note.is-success {
+html[data-theme='dark'] .status-pill.is-completed,
+html[data-theme='dark'] .badge-earned-tag,
+html[data-theme='dark'] .settings-note.is-success {
   background: #173d2f;
   color: #a7f3cf;
 }
 
-html[data-theme='dark']:not(.high-contrast) .status-pill.is-active {
+html[data-theme='dark'] .status-pill.is-active {
   background: #3d2b00;
   color: #ffda87;
 }
 
-html[data-theme='dark']:not(.high-contrast) .status-pill.is-cancelled,
-html[data-theme='dark']:not(.high-contrast) .history-danger {
+html[data-theme='dark'] .status-pill.is-cancelled,
+html[data-theme='dark'] .history-danger {
   background: #4a1f24;
   color: #ffb3b3;
 }
 
-html[data-theme='dark']:not(.high-contrast) .history-confirm {
+html[data-theme='dark'] .history-confirm {
   background: #3d2b00;
   border-color: #6b4c00;
   color: #ffda87;
 }
 
-html[data-theme='dark']:not(.high-contrast) .history-danger:hover:not(:disabled) {
+html[data-theme='dark'] .history-danger:hover:not(:disabled) {
   background: #63272e;
 }
 
-html[data-theme='dark']:not(.high-contrast) .settings-danger {
+html[data-theme='dark'] .settings-danger {
   color: #ffb3b3;
   border-color: #6a343a;
 }
 
-html[data-theme='dark']:not(.high-contrast) .badge-card.is-earned {
+html[data-theme='dark'] .badge-card.is-earned {
   border-color: rgba(90, 155, 216, 0.35);
   background: linear-gradient(120deg, var(--brand-blue-soft), rgba(30, 58, 95, 0.35));
 }
 
-html[data-theme='dark']:not(.high-contrast) .notification-feed-icon.kind-arrival {
+html[data-theme='dark'] .notification-feed-icon.kind-arrival {
   background: #173d2f;
 }
 
-html[data-theme='dark']:not(.high-contrast) .settings-modal-backdrop {
+html[data-theme='dark'] .settings-modal-backdrop {
   background: rgba(4, 10, 20, 0.7);
 }
 
-html[data-theme='dark']:not(.high-contrast) .switch-thumb {
+html[data-theme='dark'] .switch-thumb {
   background: #eaf3ff;
 }
 
@@ -1723,7 +1723,7 @@ html.reduce-motion .onboarding-target {
   animation: none;
 }
 
-html[data-theme='dark']:not(.high-contrast) .onboarding-coach {
+html[data-theme='dark'] .onboarding-coach {
   background: var(--panel);
   border-color: var(--border);
 }
