@@ -21,7 +21,7 @@ setTimeout(() => {
 
     const legsOf = (j) => j.legs.map((l) => l.serviceId).join('->');
 
-    let r = await req('/api/search?from=B&to=A&mode=bullet&party=3', 'GET');
+    let r = await req('/api/search?from=BSR&to=ADI&mode=bullet&party=3', 'GET');
     check('search party 3 ok', r.status === 200);
     const h1 = JSON.parse(r.body).journeys.find((j) => legsOf(j) === 'H1');
     check('H1 direct present for party 3', !!h1, JSON.stringify(JSON.parse(r.body).journeys.map(legsOf)));
@@ -29,8 +29,8 @@ setTimeout(() => {
 
     const seats = [];
     for (const s of ['11A', '11B', '11C']) {
-      seats.push({ serviceId: 'H1', segmentIndex: 0, coach: 'C2', seat: s, from: 'B', to: 'S', dep: '08:30', arr: '09:40' });
-      seats.push({ serviceId: 'H1', segmentIndex: 1, coach: 'C2', seat: s, from: 'S', to: 'A', dep: '09:43', arr: '11:00' });
+      seats.push({ serviceId: 'H1', segmentIndex: 0, coach: 'C2', seat: s, from: 'BSR', to: 'SRT', dep: '08:30', arr: '09:40' });
+      seats.push({ serviceId: 'H1', segmentIndex: 1, coach: 'C2', seat: s, from: 'SRT', to: 'ADI', dep: '09:43', arr: '11:00' });
     }
     const h = await req('/api/holds', 'POST', { journeyId: 'H1', revision: 1, ownerSession: 'grp-1', seats: seats, idempotencyKey: 'idem-grp-1' });
     check('multi-seat hold created', h.status === 200, h.body.slice(0, 80));

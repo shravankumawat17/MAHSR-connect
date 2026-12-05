@@ -2,18 +2,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { useApp } from '../context/AppContext';
 import { api } from '../services/api';
 import RouteMap from '../components/RouteMap';
-
-const CITY_NAMES: Record<string, string> = {
-  M: 'Mumbai BKC',
-  B: 'Boisar',
-  S: 'Surat',
-  V: 'Vadodara',
-  A: 'Ahmedabad',
-};
-
-function cityName(code: string): string {
-  return CITY_NAMES[code] || code;
-}
+import { isPlayablePair, translateStation } from '../i18n/translations';
 
 function fmtFare(n: number): string {
   return new Intl.NumberFormat('en-IN', {
@@ -64,11 +53,13 @@ function railChip(t: string) {
 }
 
 export default function Results({ navigate }: { navigate: (to: string) => void }) {
-  const { scenario, t } = useApp();
+  const { scenario, lang, t } = useApp();
+  const cityName = (code: string) => translateStation(lang, code);
   const initialQs = useMemo(() => new URLSearchParams(window.location.search), []);
 
-  const from = initialQs.get('from') || 'B';
-  const to = initialQs.get('to') || 'A';
+  const from = initialQs.get('from') || 'BSR';
+  const to = initialQs.get('to') || 'ADI';
+  const playable = isPlayablePair(from, to);
   const [date, setDate] = useState(initialQs.get('date') || scenario?.date || '2027-01-29');
   const [mode, setMode] = useState(initialQs.get('mode') || 'bullet');
   const party = initialQs.get('party') || '1';
@@ -170,7 +161,7 @@ export default function Results({ navigate }: { navigate: (to: string) => void }
     }
     const stops = selectedJourney.legs[0].stops;
     if (Array.isArray(stops)) {
-      const s = stops.find((st: any) => st.station === 'S');
+      const s = stops.find((st: any) => st.station === 'SRT');
       if (s?.arr || s?.dep) return s.arr || s.dep;
     }
     return '09:40';
@@ -415,18 +406,50 @@ export default function Results({ navigate }: { navigate: (to: string) => void }
 
             {journeys.length === 0 ? (
               <div className="card empty">
-                <h3>No matching services</h3>
-                <p>Try switching to “Both”, changing the date to 29 Jan, or relaxing your budget cap.</p>
-                <div style={{ marginTop: 14, display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}>
-                  <button type="button" className="btn" onClick={() => setMode('both')}>
-                    Show Both rail types
-                  </button>
-                  {budgetMode === 'strict' && budget && (
-                    <button type="button" className="btn-outline" onClick={() => setBudgetMode('soft')}>
-                      Switch to soft budget
-                    </button>
-                  )}
-                </div>
+                {!playable || excluded.some((e) => e.reason === 'planning_only') ? (
+                  <>
+                    <div style={{ marginBottom: 10 }}>
+                      <span
+                        className="chip"
+                        style={{
+                          background: 'var(--amber-soft)',
+                          borderColor: '#d9a441',
+                          color: '#6b4c05',
+                          fontWeight: 800,
+                          textTransform: 'uppercase',
+                        }}
+                      >
+                        {t('search.planningOnly')}
+                      </span>
+                    </div>
+                    <h3>{cityName(from)} → {cityName(to)} (Planning only)</h3>
+                    <p>{t('search.planningOnlyNote')}</p>
+                    <div style={{ marginTop: 14, display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}>
+                      <button
+                        type="button"
+                        className="btn"
+                        onClick={() => navigate(`/results?from=BSR&to=ADI&date=${encodeURIComponent(date)}&mode=${encodeURIComponent(mode)}&party=${encodeURIComponent(party)}`)}
+                      >
+                        Search bookable Boisar → Ahmedabad →
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <h3>No matching services</h3>
+                    <p>Try switching to “Both”, changing the date to 29 Jan, or relaxing your budget cap.</p>
+                    <div style={{ marginTop: 14, display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}>
+                      <button type="button" className="btn" onClick={() => setMode('both')}>
+                        Show Both rail types
+                      </button>
+                      {budgetMode === 'strict' && budget && (
+                        <button type="button" className="btn-outline" onClick={() => setBudgetMode('soft')}>
+                          Switch to soft budget
+                        </button>
+                      )}
+                    </div>
+                  </>
+                )}
               </div>
             ) : (
               journeys.map((j, idx) => {

@@ -3,7 +3,20 @@
  * Matches server.js endpoints, tonight/production.md, and tonight/demo.json.
  */
 
-export type StationCode = 'B' | 'S' | 'A' | (string & {});
+export type StationCode =
+  | 'M'
+  | 'THN'
+  | 'VIR'
+  | 'BSR'
+  | 'VAP'
+  | 'BLM'
+  | 'SRT'
+  | 'BRC'
+  | 'VDD'
+  | 'AND'
+  | 'ADI'
+  | 'SBR'
+  | (string & {});
 
 export type RailType = 'bullet' | 'regular';
 export type SearchMode = 'bullet' | 'regular' | 'both' | 'mixed';
@@ -164,7 +177,7 @@ export interface SearchResponse {
   mode: string;
   count: number;
   journeys: JourneyOption[];
-  excluded?: Array<{ id: string; reason: string }>;
+  excluded?: Array<{ id?: string; journeyId?: string; services?: string[]; reason: string; detail?: string; planningOnly?: boolean; capacity?: number }>;
 }
 
 export interface SeatInfo {

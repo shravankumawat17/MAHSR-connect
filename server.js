@@ -677,6 +677,35 @@ function searchJourneys({
     }
   }
 
+  const playablePair = provider.isPlayablePair(from, to);
+  const fromName = (provider.getStation(from) && provider.getStation(from).name) || from;
+  const toName = (provider.getStation(to) && provider.getStation(to).name) || to;
+
+  if (!playablePair) {
+    if (candidates.length === 0) {
+      excluded.push({
+        journeyId: `${from}->${to}`,
+        services: ['CORRIDOR'],
+        reason: 'planning_only',
+        capacity: 0,
+        planningOnly: true,
+        detail: `Planning only: ${fromName} → ${toName} is on the 12-station corridor; booking is enabled for Boisar (BSR), Surat (SRT), and Ahmedabad (ADI).`,
+      });
+    } else {
+      for (const j of candidates) {
+        excluded.push({
+          journeyId: j.legs.map((l) => l.serviceId).join('->'),
+          services: j.legs.map((l) => l.serviceId),
+          reason: 'planning_only',
+          capacity: 0,
+          planningOnly: true,
+          detail: `Planning only: ${fromName} → ${toName} is outside the bookable BSR/SRT/ADI demo segment.`,
+        });
+      }
+    }
+    return { journeys: [], excluded };
+  }
+
   const now = Date.now();
   const enriched = [];
 
@@ -1303,8 +1332,8 @@ function computeOnboardProgress({ legs, delayMinutes = 0, clock, status }) {
 function computeDisruptionAlternatives({ date, legs, clock, stepFree }) {
   const firstLeg = legs[0];
   const lastLeg = legs[legs.length - 1];
-  const from = firstLeg ? firstLeg.fromStation : 'B';
-  const to = lastLeg ? lastLeg.toStation : 'A';
+  const from = firstLeg ? firstLeg.fromStation : 'BSR';
+  const to = lastLeg ? lastLeg.toStation : 'ADI';
   const clockMin = hhmmToMinutes(clock) || 0;
   const alts = [];
   for (const e of EDGES) {
@@ -1324,8 +1353,8 @@ function computeDisruptionAlternatives({ date, legs, clock, stepFree }) {
   }
   // Also allow Surat -> Ahmedabad H3 if after 09:00 or from Surat
   if (alts.length < 2) {
-    const h2 = EDGES.find((e) => e.serviceId === 'H2' && e.from === 'B' && e.to === 'S');
-    const h3 = EDGES.find((e) => e.serviceId === 'H3' && e.from === 'S' && e.to === 'A');
+    const h2 = EDGES.find((e) => e.serviceId === 'H2' && e.from === 'BSR' && e.to === 'SRT');
+    const h3 = EDGES.find((e) => e.serviceId === 'H3' && e.from === 'SRT' && e.to === 'ADI');
     if (h2 && h3 && h2.depMin > clockMin) {
       alts.push({
         journeyId: 'H2->H3',
@@ -1614,11 +1643,18 @@ function parseGuideQuery(raw) {
   const stationPatterns = [
     { id: 'M', name: 'mumbai' },
     { id: 'M', name: 'bkc' },
-    { id: 'B', name: 'boisar' },
-    { id: 'S', name: 'surat' },
-    { id: 'V', name: 'vadodara' },
-    { id: 'V', name: 'baroda' },
-    { id: 'A', name: 'ahmedabad' },
+    { id: 'THN', name: 'thane' },
+    { id: 'VIR', name: 'virar' },
+    { id: 'BSR', name: 'boisar' },
+    { id: 'VAP', name: 'vapi' },
+    { id: 'BLM', name: 'bilimora' },
+    { id: 'SRT', name: 'surat' },
+    { id: 'BRC', name: 'bharuch' },
+    { id: 'VDD', name: 'vadodara' },
+    { id: 'VDD', name: 'baroda' },
+    { id: 'AND', name: 'anand' },
+    { id: 'ADI', name: 'ahmedabad' },
+    { id: 'SBR', name: 'sabarmati' },
   ];
   for (const sp of stationPatterns) {
     const idx = q.indexOf(sp.name);
@@ -1633,14 +1669,14 @@ function parseGuideQuery(raw) {
   } else if (stationPositions.length === 1) {
     if (q.includes('to ' + stationPositions[0].matchName)) {
       parsedFields.to = stationPositions[0].id;
-      if (parsedFields.to !== 'B') parsedFields.from = 'B';
+      if (parsedFields.to !== 'BSR') parsedFields.from = 'BSR';
     } else {
       parsedFields.from = stationPositions[0].id;
     }
   }
 
   // Unknown place check
-  const knownUnsupported = ['pune', 'delhi', 'thane', 'vapi', 'bharuch', 'nashik', 'nagpur'];
+  const knownUnsupported = ['pune', 'delhi', 'nashik', 'nagpur'];
   for (const place of knownUnsupported) {
     if (q.includes(place)) {
       unknownPlace = place[0].toUpperCase() + place.slice(1);
@@ -1700,17 +1736,17 @@ function buildGuideSystemPrompt(trip, legs, demoState) {
     `- Services:\n  ${servicesLine}`,
     `- ${firstMileLine}`,
     `- ${lastMileLine}${tripLine}`,
-    'If the user mentions any station outside Mumbai BKC (M), Boisar (B), Surat (S), Vadodara (V), or Ahmedabad (A), state that only those 5 corridor stations are supported and ask which of them they are travelling between.',
+    'If the user mentions any station outside the 12 corridor stations (M, THN, VIR, BSR, VAP, BLM, SRT, BRC, VDD, AND, ADI, SBR), state that only the Mumbai BKC – Sabarmati corridor is supported and ask which corridor stations they are travelling between.',
     'If the user asks for 2027-01-28 (28 Jan) on bullet/H1, note that H1 has 0 through-seats on 28 Jan and suggest checking 29 Jan (8 seats) or 30 Jan (14 seats) or alternative connections.',
     'Return ONLY valid JSON (no markdown fences, no extra text):',
-    '{"spoken": string, "followup": string|null, "parsedFields": {"from"?: "M"|"B"|"S"|"V"|"A", "to"?: "M"|"B"|"S"|"V"|"A", "date"?: "YYYY-MM-DD", "mode"?: "bullet"|"regular"|"all", "budget"?: number|null, "sort"?: "cheapest"|"fastest"|"effort", "stepFree"?: boolean}}',
+    '{"spoken": string, "followup": string|null, "parsedFields": {"from"?: "M"|"THN"|"VIR"|"BSR"|"VAP"|"BLM"|"SRT"|"BRC"|"VDD"|"AND"|"ADI"|"SBR", "to"?: "M"|"THN"|"VIR"|"BSR"|"VAP"|"BLM"|"SRT"|"BRC"|"VDD"|"AND"|"ADI"|"SBR", "date"?: "YYYY-MM-DD", "mode"?: "bullet"|"regular"|"all", "budget"?: number|null, "sort"?: "cheapest"|"fastest"|"effort", "stepFree"?: boolean}}',
   ].join('\n');
 }
 
 function sanitizeParsedFields(raw, baseline) {
   const out = {};
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
-  const validStations = new Set(['M', 'B', 'S', 'V', 'A']);
+  const validStations = new Set(provider.getStations().map((s) => s.id));
   const validModes = new Set(['bullet', 'regular', 'all']);
   const validSorts = new Set(['cheapest', 'fastest', 'effort']);
 
@@ -1889,14 +1925,14 @@ function guideAnswer(input, trip, legs, _lastLandmark, demoState) {
   } else if (q.includes('where is my seat') || q.includes('seat')) {
     spoken = `Your seat is Coach ${coach}, seat ${seat}.`;
   } else if (unknownPlace) {
-    spoken = `I only have timetable data for Boisar, Surat, and Ahmedabad — I cannot look up ${unknownPlace}.`;
+    spoken = `I only have timetable data for the 12-station Mumbai–Ahmedabad corridor — I cannot look up ${unknownPlace}.`;
     followup = `Which of Boisar, Surat, or Ahmedabad are you travelling between?`;
   } else if (Object.keys(parsedFields).length > 0 && !trip) {
     const searchDate = parsedFields.date || DEMO_DATE;
-    const from = parsedFields.from || 'B';
-    const to = parsedFields.to || 'A';
+    const from = parsedFields.from || 'BSR';
+    const to = parsedFields.to || 'ADI';
     const mode = parsedFields.mode || 'bullet';
-    const { journeys } = searchJourneys({
+    const { journeys, excluded } = searchJourneys({
       date: searchDate,
       from,
       to,
@@ -1907,7 +1943,10 @@ function guideAnswer(input, trip, legs, _lastLandmark, demoState) {
       sort: parsedFields.sort || 'time',
     });
     const h1Count = provider.getStartingThroughSeats(searchDate, 'H1');
-    if (searchDate === '2027-01-28' && h1Count === 0) {
+    if (excluded.some((e) => e.reason === 'planning_only')) {
+      spoken = `${provider.getStation(from).name} to ${provider.getStation(to).name} is a planning-only corridor pair. Live seat booking covers Boisar (BSR), Surat (SRT), and Ahmedabad (ADI).`;
+      followup = 'Would you like to search Boisar to Ahmedabad instead?';
+    } else if (searchDate === '2027-01-28' && h1Count === 0) {
       followup = '28 Jan has 0 seats on direct H1 Corridor Express. Would you like to check 29 Jan instead?';
       spoken = `On 28 Jan, direct H1 is full. ${journeys.length} alternative(s) remain from ${provider.getStation(from).name} to ${provider.getStation(to).name}.`;
     } else if (journeys.length === 0) {

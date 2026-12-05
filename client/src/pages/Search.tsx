@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, type CSSProperties } from 'react';
 import { useApp } from '../context/AppContext';
 import { api } from '../services/api';
+import { isPlayablePair, translateStation } from '../i18n/translations';
 
 interface StationOption {
   code: string;
@@ -9,10 +10,17 @@ interface StationOption {
 
 const DEFAULT_STATIONS: StationOption[] = [
   { code: 'M', name: 'Mumbai BKC' },
-  { code: 'B', name: 'Boisar' },
-  { code: 'S', name: 'Surat' },
-  { code: 'V', name: 'Vadodara' },
-  { code: 'A', name: 'Ahmedabad' },
+  { code: 'THN', name: 'Thane' },
+  { code: 'VIR', name: 'Virar' },
+  { code: 'BSR', name: 'Boisar' },
+  { code: 'VAP', name: 'Vapi' },
+  { code: 'BLM', name: 'Bilimora' },
+  { code: 'SRT', name: 'Surat' },
+  { code: 'BRC', name: 'Bharuch' },
+  { code: 'VDD', name: 'Vadodara' },
+  { code: 'AND', name: 'Anand' },
+  { code: 'ADI', name: 'Ahmedabad' },
+  { code: 'SBR', name: 'Sabarmati' },
 ];
 
 const MIN_DATE = '2027-01-28';
@@ -83,11 +91,11 @@ function isQuotaOption(val: string | null): val is QuotaOption {
 }
 
 export default function Search({ navigate }: { navigate: (to: string) => void }) {
-  const { scenario, t } = useApp();
+  const { scenario, lang, t } = useApp();
   const [stations, setStations] = useState<StationOption[]>(DEFAULT_STATIONS);
 
-  const [from, setFrom] = useState('B');
-  const [to, setTo] = useState('A');
+  const [from, setFrom] = useState('BSR');
+  const [to, setTo] = useState('ADI');
   const [date, setDate] = useState(DEFAULT_DATE);
   const [mode, setMode] = useState<'bullet' | 'regular' | 'both'>('bullet');
   const [quota, setQuota] = useState<QuotaOption>(() => {
@@ -441,7 +449,7 @@ export default function Search({ navigate }: { navigate: (to: string) => void })
                 <select id="search-from" value={from} onChange={(e) => setFrom(e.target.value)}>
                   {stations.map((s) => (
                     <option key={s.code} value={s.code} disabled={s.code === to}>
-                      {s.name}
+                      {translateStation(lang, s.code, s.name)} ({s.code})
                     </option>
                   ))}
                 </select>
@@ -461,12 +469,35 @@ export default function Search({ navigate }: { navigate: (to: string) => void })
                 <select id="search-to" value={to} onChange={(e) => setTo(e.target.value)}>
                   {stations.map((s) => (
                     <option key={s.code} value={s.code} disabled={s.code === from}>
-                      {s.name}
+                      {translateStation(lang, s.code, s.name)} ({s.code})
                     </option>
                   ))}
                 </select>
               </div>
             </div>
+
+            {!isPlayablePair(from, to) && (
+              <div
+                className="status warn"
+                role="status"
+                style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginTop: 0, marginBottom: 0, fontSize: 12.5 }}
+              >
+                <span
+                  style={{
+                    display: 'inline-block',
+                    padding: '2px 8px',
+                    borderRadius: 999,
+                    background: 'var(--amber)',
+                    color: 'var(--ink-on-amber)',
+                    fontWeight: 700,
+                    fontSize: 11.5,
+                  }}
+                >
+                  {t('search.planningOnly')}
+                </span>
+                <span>{t('search.planningOnlyNote')}</span>
+              </div>
+            )}
 
             {/* 2-Month Scrollable Dates (61 days) — Animated Bullet-Train Track */}
             <div style={{ minWidth: 0 }}>
@@ -856,7 +887,7 @@ export default function Search({ navigate }: { navigate: (to: string) => void })
 
       </div>
 
-      <span className="search-caption">Boisar → Surat → Ahmedabad · Sample high-speed corridor · IST</span>
+      <span className="search-caption">Mumbai BKC → Boisar → Surat → Ahmedabad → Sabarmati · 12-station corridor · IST</span>
     </section>
   );
 }

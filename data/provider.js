@@ -77,6 +77,16 @@ function getInitialClock() {
   return scenario.clock || '07:35';
 }
 
+const PLAYABLE_STATIONS = new Set(['BSR', 'SRT', 'ADI']);
+
+function isPlayableStation(id) {
+  return PLAYABLE_STATIONS.has(id);
+}
+
+function isPlayablePair(from, to) {
+  return PLAYABLE_STATIONS.has(from) && PLAYABLE_STATIONS.has(to);
+}
+
 function getStations() {
   return Object.values(stationsById);
 }
@@ -243,6 +253,8 @@ module.exports = {
   getInitialClock,
   getStations,
   getStation,
+  isPlayableStation,
+  isPlayablePair,
   getServices,
   getService,
   getFormation,

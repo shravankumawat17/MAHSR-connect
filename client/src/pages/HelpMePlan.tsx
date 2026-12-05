@@ -1,13 +1,7 @@
 import { useState } from 'react';
 import { api } from '../services/api';
-
-const STATION_NAMES: Record<string, string> = {
-  M: 'Mumbai BKC',
-  B: 'Boisar',
-  S: 'Surat',
-  V: 'Vadodara',
-  A: 'Ahmedabad',
-};
+import { useApp } from '../context/AppContext';
+import { ALL_STATION_CODES, translateStation } from '../i18n/translations';
 
 const QUICK_PROMPTS = [
   'Boisar to Ahmedabad on 29 Jan',
@@ -18,6 +12,7 @@ const QUICK_PROMPTS = [
 ];
 
 export default function HelpMePlan({ navigate }: { navigate: (to: string) => void }) {
+  const { lang } = useApp();
   const [query, setQuery] = useState('');
   const [busy, setBusy] = useState(false);
   const [spoken, setSpoken] = useState('');
@@ -26,8 +21,8 @@ export default function HelpMePlan({ navigate }: { navigate: (to: string) => voi
   const [hasParsed, setHasParsed] = useState(false);
 
   // Editable chip state
-  const [from, setFrom] = useState('B');
-  const [to, setTo] = useState('A');
+  const [from, setFrom] = useState('BSR');
+  const [to, setTo] = useState('ADI');
   const [date, setDate] = useState('2027-01-29');
   const [mode, setMode] = useState<'bullet' | 'regular' | 'both'>('bullet');
   const [budget, setBudget] = useState('');
@@ -110,8 +105,8 @@ export default function HelpMePlan({ navigate }: { navigate: (to: string) => voi
     try {
       const res: any = await api.guide({ query: text });
       const pf = res?.parsedFields || {};
-      const nextFrom = pf.from && STATION_NAMES[pf.from] ? pf.from : from;
-      const nextTo = pf.to && STATION_NAMES[pf.to] ? pf.to : to;
+      const nextFrom = pf.from && (ALL_STATION_CODES as readonly string[]).includes(pf.from) ? pf.from : from;
+      const nextTo = pf.to && (ALL_STATION_CODES as readonly string[]).includes(pf.to) ? pf.to : to;
       const nextDate = pf.date || date;
       const normalizedMode = pf.mode === 'all' ? 'both' : pf.mode;
       const nextMode: 'bullet' | 'regular' | 'both' =
@@ -290,9 +285,9 @@ export default function HelpMePlan({ navigate }: { navigate: (to: string) => voi
             <div className="field" style={{ marginBottom: 0 }}>
               <label htmlFor="chip-from">From</label>
               <select id="chip-from" value={from} onChange={(e) => setFrom(e.target.value)}>
-                {Object.entries(STATION_NAMES).map(([code, name]) => (
+                {ALL_STATION_CODES.map((code) => (
                   <option key={code} value={code} disabled={code === to}>
-                    {name}
+                    {translateStation(lang, code)}
                   </option>
                 ))}
               </select>
@@ -300,9 +295,9 @@ export default function HelpMePlan({ navigate }: { navigate: (to: string) => voi
             <div className="field" style={{ marginBottom: 0 }}>
               <label htmlFor="chip-to">To</label>
               <select id="chip-to" value={to} onChange={(e) => setTo(e.target.value)}>
-                {Object.entries(STATION_NAMES).map(([code, name]) => (
+                {ALL_STATION_CODES.map((code) => (
                   <option key={code} value={code} disabled={code === from}>
-                    {name}
+                    {translateStation(lang, code)}
                   </option>
                 ))}
               </select>

@@ -5,9 +5,18 @@ import RouteMap from '../components/RouteMap';
 import type { BookingLeg, Scenario } from '../types/api';
 
 const STOPS: Record<string, string> = {
-  B: 'Boisar',
-  S: 'Surat',
-  A: 'Ahmedabad',
+  M: 'Mumbai BKC',
+  THN: 'Thane',
+  VIR: 'Virar',
+  BSR: 'Boisar',
+  VAP: 'Vapi',
+  BLM: 'Bilimora',
+  SRT: 'Surat',
+  BRC: 'Bharuch',
+  VDD: 'Vadodara',
+  AND: 'Anand',
+  ADI: 'Ahmedabad',
+  SBR: 'Sabarmati',
 };
 
 function toMinutes(hhmm: string): number {
@@ -245,7 +254,7 @@ export default function MyTrip({ id, navigate }: { id?: string; navigate: (to: s
       const nextStop =
         nowMin < toMinutes(first?.arr || '09:40') && uniqueLegs.length === 1 && first?.serviceId === 'H1'
           ? 'Surat'
-          : STOPS[last?.toStation || 'A'] || 'Ahmedabad';
+          : STOPS[last?.toStation || 'ADI'] || 'Ahmedabad';
       const delayPart =
         delayMinutes > 0
           ? ` Running ${delayMinutes} minutes late. Expected arrival ${delayedArr}.`
@@ -257,7 +266,7 @@ export default function MyTrip({ id, navigate }: { id?: string; navigate: (to: s
         : '';
       return `You are on board Coach ${bookedCoach}, Seat ${bookedSeat}. Next stop ${nextStop}.${delayPart}${busPart}`;
     }
-    return `Arrived at ${STOPS[last?.toStation || 'A'] || 'Ahmedabad'}. Follow signs to ${
+    return `Arrived at ${STOPS[last?.toStation || 'ADI'] || 'Ahmedabad'}. Follow signs to ${
       scenario?.arrival?.exit || 'Exit 2'
     }, ${scenario?.arrival?.pickup || 'Bay B'} (${exitWalk} minute walk). Next ${
       lastMile?.bus?.name || 'Local A2'
@@ -343,8 +352,8 @@ export default function MyTrip({ id, navigate }: { id?: string; navigate: (to: s
   const routeLegsForMap = uniqueLegs.map((l) => ({
     serviceId: l.serviceId,
     railType: l.serviceId.startsWith('R') ? ('regular' as const) : ('bullet' as const),
-    from: l.fromStation || l.from || 'B',
-    to: l.toStation || l.to || 'A',
+    from: l.fromStation || l.from || 'BSR',
+    to: l.toStation || l.to || 'ADI',
     dep: l.dep || '08:30',
     arr: l.arr || '11:00',
     fare: l.fare || 0,
@@ -380,7 +389,7 @@ export default function MyTrip({ id, navigate }: { id?: string; navigate: (to: s
                   first?.serviceId === 'H1' &&
                   nowMin < toMinutes('09:40')
                     ? 'Surat'
-                    : STOPS[last?.toStation || 'A'] || 'Ahmedabad'
+                    : STOPS[last?.toStation || 'ADI'] || 'Ahmedabad'
                 }`}
               {phase === 'arrival' &&
                 `${scenario?.arrival?.exit || 'Exit 2'} · ${
@@ -388,7 +397,7 @@ export default function MyTrip({ id, navigate }: { id?: string; navigate: (to: s
                 }`}
             </h1>
             <p className="route tabular">
-              {uniqueLegs.map((l) => `${l.serviceId} (${STOPS[l.fromStation || 'B'] || l.fromStation} ${l.dep} → ${STOPS[l.toStation || 'A'] || l.toStation} ${l.arr})`).join(' · ')}
+              {uniqueLegs.map((l) => `${l.serviceId} (${STOPS[l.fromStation || 'BSR'] || l.fromStation} ${l.dep} → ${STOPS[l.toStation || 'ADI'] || l.toStation} ${l.arr})`).join(' · ')}
             </p>
           </div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -560,7 +569,7 @@ export default function MyTrip({ id, navigate }: { id?: string; navigate: (to: s
                   </strong>
                 </div>
                 <div className="breakdown-row">
-                  <span>Scheduled vs live ETA ({STOPS[last?.toStation || 'A'] || 'Ahmedabad'})</span>
+                  <span>Scheduled vs live ETA ({STOPS[last?.toStation || 'ADI'] || 'Ahmedabad'})</span>
                   <span className="tabular">
                     {baseArr} →{' '}
                     <strong style={{ color: delayMinutes > 0 ? '#8a1f1f' : 'var(--teal-dark)' }}>

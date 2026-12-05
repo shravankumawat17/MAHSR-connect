@@ -3,9 +3,18 @@ import { useApp } from '../context/AppContext';
 import Alerts from '../components/Alerts';
 
 const STOPS: Record<string, string> = {
-  B: 'Boisar',
-  S: 'Surat',
-  A: 'Ahmedabad',
+  M: 'Mumbai BKC',
+  THN: 'Thane',
+  VIR: 'Virar',
+  BSR: 'Boisar',
+  VAP: 'Vapi',
+  BLM: 'Bilimora',
+  SRT: 'Surat',
+  BRC: 'Bharuch',
+  VDD: 'Vadodara',
+  AND: 'Anand',
+  ADI: 'Ahmedabad',
+  SBR: 'Sabarmati',
 };
 
 function toMinutes(hhmm: string): number {
@@ -49,7 +58,7 @@ export default function Arrival({ id, navigate }: { id: string; navigate: (to: s
 
   const legs = trip?.legs || [];
   const last = legs[legs.length - 1];
-  const destinationName = STOPS[last?.toStation || 'A'] || 'Ahmedabad';
+  const destinationName = STOPS[last?.toStation || 'ADI'] || 'Ahmedabad';
 
   const arrInfo = scenario?.arrival || { exit: 'Exit 2', pickup: 'Bay B', minutes: 4 };
   const lastMile = scenario?.lastMile;

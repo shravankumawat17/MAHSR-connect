@@ -1,18 +1,12 @@
 import { useState, useEffect, useRef } from 'react';
 import { useApp } from '../context/AppContext';
 import { api } from '../services/api';
-
-const STATION_NAMES: Record<string, string> = {
-  M: 'Mumbai BKC',
-  B: 'Boisar',
-  S: 'Surat',
-  V: 'Vadodara',
-  A: 'Ahmedabad',
-};
+import { ALL_STATION_CODES, translateStation } from '../i18n/translations';
 
 export default function Guide({ navigate }: { navigate: (to: string) => void }) {
-  const { activeTripId, speak, stopSpeaking, speaking, ttsSupported } = useApp();
+  const { activeTripId, speak, stopSpeaking, speaking, ttsSupported, lang } = useApp();
   const tripId = activeTripId || sessionStorage.getItem('mahsr_booking_id');
+  const stationName = (code: string) => translateStation(lang, code);
 
   const [query, setQuery] = useState('');
   const [answer, setAnswer] = useState('');
@@ -24,8 +18,8 @@ export default function Guide({ navigate }: { navigate: (to: string) => void }) 
   const [history, setHistory] = useState<{ q: string; a: string }[]>([]);
   const inputRef = useRef<HTMLInputElement | null>(null);
 
-  const [from, setFrom] = useState('B');
-  const [to, setTo] = useState('A');
+  const [from, setFrom] = useState('BSR');
+  const [to, setTo] = useState('ADI');
   const [date, setDate] = useState('2027-01-29');
   const [mode, setMode] = useState<'bullet' | 'regular' | 'both'>('bullet');
 
@@ -54,8 +48,8 @@ export default function Guide({ navigate }: { navigate: (to: string) => void }) 
       const pf = res.parsedFields || null;
       setParsedFields(pf && Object.keys(pf).length > 0 ? pf : null);
       if (pf) {
-        if (pf.from && STATION_NAMES[pf.from]) setFrom(pf.from);
-        if (pf.to && STATION_NAMES[pf.to]) setTo(pf.to);
+        if (pf.from && (ALL_STATION_CODES as readonly string[]).includes(pf.from)) setFrom(pf.from);
+        if (pf.to && (ALL_STATION_CODES as readonly string[]).includes(pf.to)) setTo(pf.to);
         if (pf.date) setDate(pf.date);
         if (pf.mode === 'bullet' || pf.mode === 'regular' || pf.mode === 'both') setMode(pf.mode);
       }
@@ -210,7 +204,7 @@ export default function Guide({ navigate }: { navigate: (to: string) => void }) 
                 Editable journey chips
               </div>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-                <span className="chip">{STATION_NAMES[from] || from} → {STATION_NAMES[to] || to}</span>
+                <span className="chip">{stationName(from)} → {stationName(to)}</span>
                 <select value={date} onChange={(e) => setDate(e.target.value)} aria-label="Travel date" style={{ minHeight: 38 }}>
                   <option value="2027-01-28">28 Jan 2027</option>
                   <option value="2027-01-29">29 Jan 2027</option>

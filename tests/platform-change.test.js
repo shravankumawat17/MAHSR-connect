@@ -18,8 +18,8 @@ let fails = 0;
 function check(label, cond, extra) { console.log((cond ? 'PASS' : 'FAIL') + ' ' + label + (extra ? ' :: ' + extra : '')); if (!cond) fails++; }
 (async () => {
   const seats = [
-    { serviceId: 'H1', segmentIndex: 0, coach: 'C2', seat: '12A', from: 'B', to: 'S', dep: '08:30', arr: '09:40', fare: 500 },
-    { serviceId: 'H1', segmentIndex: 1, coach: 'C2', seat: '12A', from: 'S', to: 'A', dep: '09:43', arr: '11:00', fare: 700 },
+    { serviceId: 'H1', segmentIndex: 0, coach: 'C2', seat: '12A', from: 'BSR', to: 'SRT', dep: '08:30', arr: '09:40', fare: 500 },
+    { serviceId: 'H1', segmentIndex: 1, coach: 'C2', seat: '12A', from: 'SRT', to: 'ADI', dep: '09:43', arr: '11:00', fare: 700 },
   ];
   const h = await req('/api/holds', 'POST', { journeyId: 'H1', revision: 1, ownerSession: 'sess1', seats, idempotencyKey: 'h-pc-1' });
   check('hold created', h.status === 200);

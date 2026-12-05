@@ -5,10 +5,17 @@ import { api, ApiError } from '../services/api';
 
 const STATION_NAMES: Record<string, string> = {
   M: 'Mumbai BKC',
-  B: 'Boisar',
-  S: 'Surat',
-  V: 'Vadodara',
-  A: 'Ahmedabad',
+  THN: 'Thane',
+  VIR: 'Virar',
+  BSR: 'Boisar',
+  VAP: 'Vapi',
+  BLM: 'Bilimora',
+  SRT: 'Surat',
+  BRC: 'Bharuch',
+  VDD: 'Vadodara',
+  AND: 'Anand',
+  ADI: 'Ahmedabad',
+  SBR: 'Sabarmati',
 };
 
 function stationName(code?: string): string {
@@ -170,8 +177,8 @@ export default function Review({ navigate }: { navigate: (to: string) => void })
         {
           serviceId: s0.serviceId,
           railType: 'bullet',
-          from: s0.from || 'B',
-          to: s0.to || 'A',
+          from: s0.from || 'BSR',
+          to: s0.to || 'ADI',
           dep: s0.dep || '08:30',
           arr: s0.arr || '11:00',
         },
@@ -233,8 +240,8 @@ export default function Review({ navigate }: { navigate: (to: string) => void })
           segmentIndex: seg,
           coach: entry.coach,
           seat: entry.seat,
-          from: stops?.[seg]?.station || entry.from || leg?.from || 'B',
-          to: stops?.[seg + 1]?.station || entry.to || leg?.to || 'A',
+          from: stops?.[seg]?.station || entry.from || leg?.from || 'BSR',
+          to: stops?.[seg + 1]?.station || entry.to || leg?.to || 'ADI',
           dep: stops?.[seg]?.dep || entry.dep || leg?.dep || '',
           arr: stops?.[seg + 1]?.arr || entry.arr || leg?.arr || '',
           fare: segFare,

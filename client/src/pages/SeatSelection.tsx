@@ -28,9 +28,18 @@ interface NormalizedLeg {
 }
 
 const STATION_NAMES: Record<string, string> = {
-  B: 'Boisar',
-  S: 'Surat',
-  A: 'Ahmedabad',
+  M: 'Mumbai BKC',
+  THN: 'Thane',
+  VIR: 'Virar',
+  BSR: 'Boisar',
+  VAP: 'Vapi',
+  BLM: 'Bilimora',
+  SRT: 'Surat',
+  BRC: 'Bharuch',
+  VDD: 'Vadodara',
+  AND: 'Anand',
+  ADI: 'Ahmedabad',
+  SBR: 'Sabarmati',
 };
 
 function stationName(code: string): string {
@@ -104,8 +113,8 @@ export default function SeatSelection({ navigate }: { navigate: (to: string) => 
         legIndex: idx,
         serviceId: l.serviceId,
         railType: l.railType,
-        from: l.fromStation || l.from || 'B',
-        to: l.toStation || l.to || 'A',
+        from: l.fromStation || l.from || 'BSR',
+        to: l.toStation || l.to || 'ADI',
         dep: l.dep || '',
         arr: l.arr || '',
         fare: l.fare,
@@ -121,8 +130,8 @@ export default function SeatSelection({ navigate }: { navigate: (to: string) => 
         legIndex: 0,
         serviceId: defaultSvc?.id || scenario?.defaultService || 'H1',
         railType: defaultSvc?.railType || 'bullet',
-        from: firstStop?.station || 'B',
-        to: lastStop?.station || 'A',
+        from: firstStop?.station || 'BSR',
+        to: lastStop?.station || 'ADI',
         dep: firstStop?.dep || '08:30',
         arr: lastStop?.arr || '11:00',
         fare:

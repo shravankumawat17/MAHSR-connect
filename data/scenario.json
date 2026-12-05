@@ -18,28 +18,70 @@
       72.86
     ],
     [
-      "B",
+      "THN",
+      "Thane",
+      19.21,
+      72.98
+    ],
+    [
+      "VIR",
+      "Virar",
+      19.45,
+      72.8
+    ],
+    [
+      "BSR",
       "Boisar",
       19.8,
       72.76
     ],
     [
-      "S",
+      "VAP",
+      "Vapi",
+      20.37,
+      72.91
+    ],
+    [
+      "BLM",
+      "Bilimora",
+      20.75,
+      72.95
+    ],
+    [
+      "SRT",
       "Surat",
       21.17,
       72.83
     ],
     [
-      "V",
+      "BRC",
+      "Bharuch",
+      21.7,
+      73.0
+    ],
+    [
+      "VDD",
       "Vadodara",
       22.31,
       73.18
     ],
     [
-      "A",
+      "AND",
+      "Anand",
+      22.55,
+      72.93
+    ],
+    [
+      "ADI",
       "Ahmedabad",
       23.02,
       72.57
+    ],
+    [
+      "SBR",
+      "Sabarmati",
+      23.1,
+      72.6
     ]
   ],
   "minimumInterchangeMinutes": 12,
@@ -50,17 +92,17 @@
       "railType": "bullet",
       "stops": [
         {
-          "station": "B",
+          "station": "BSR",
           "arr": null,
           "dep": "08:30"
         },
         {
-          "station": "S",
+          "station": "SRT",
           "arr": "09:40",
           "dep": "09:43"
         },
         {
-          "station": "A",
+          "station": "ADI",
           "arr": "11:00",
           "dep": null
         }
@@ -76,12 +118,12 @@
       "railType": "bullet",
       "stops": [
         {
-          "station": "B",
+          "station": "BSR",
           "arr": null,
           "dep": "09:00"
         },
         {
-          "station": "S",
+          "station": "SRT",
           "arr": "10:10",
           "dep": null
         }
@@ -96,12 +138,12 @@
       "railType": "bullet",
       "stops": [
         {
-          "station": "S",
+          "station": "SRT",
           "arr": null,
           "dep": "10:30"
         },
         {
-          "station": "A",
+          "station": "ADI",
           "arr": "12:15",
           "dep": null
         }
@@ -116,12 +158,12 @@
       "railType": "regular",
       "stops": [
         {
-          "station": "B",
+          "station": "BSR",
           "arr": null,
           "dep": "07:45"
         },
         {
-          "station": "S",
+          "station": "SRT",
           "arr": "09:15",
           "dep": null
         }
@@ -136,17 +178,17 @@
       "railType": "regular",
       "stops": [
         {
-          "station": "B",
+          "station": "BSR",
           "arr": null,
           "dep": "08:10"
         },
         {
-          "station": "S",
+          "station": "SRT",
           "arr": "10:20",
           "dep": "10:30"
         },
         {
-          "station": "A",
+          "station": "ADI",
           "arr": "13:40",
           "dep": null
         }
@@ -162,8 +204,8 @@
       "railType": "bullet",
       "stops": [
         { "station": "M", "arr": null, "dep": "07:45" },
-        { "station": "B", "arr": "08:08", "dep": "08:10" },
-        { "station": "S", "arr": "09:20", "dep": null }
+        { "station": "BSR", "arr": "08:08", "dep": "08:10" },
+        { "station": "SRT", "arr": "09:20", "dep": null }
       ],
       "segmentFares": [280, 500]
     },
@@ -173,9 +215,9 @@
       "railType": "bullet",
       "stops": [
         { "station": "M", "arr": null, "dep": "09:40" },
-        { "station": "S", "arr": "11:15", "dep": "11:18" },
-        { "station": "V", "arr": "11:55", "dep": "11:58" },
-        { "station": "A", "arr": "12:40", "dep": null }
+        { "station": "SRT", "arr": "11:15", "dep": "11:18" },
+        { "station": "VDD", "arr": "11:55", "dep": "11:58" },
+        { "station": "ADI", "arr": "12:40", "dep": null }
       ],
       "segmentFares": [720, 320, 360]
     },
@@ -185,8 +227,8 @@
       "railType": "bullet",
       "stops": [
         { "station": "M", "arr": null, "dep": "08:00" },
-        { "station": "V", "arr": "10:20", "dep": "10:23" },
-        { "station": "A", "arr": "11:10", "dep": null }
+        { "station": "VDD", "arr": "10:20", "dep": "10:23" },
+        { "station": "ADI", "arr": "11:10", "dep": null }
       ],
       "segmentFares": [980, 340]
     },
@@ -195,9 +237,9 @@
       "name": "Vadodara Intercity",
       "railType": "regular",
       "stops": [
-        { "station": "S", "arr": null, "dep": "10:35" },
-        { "station": "V", "arr": "11:30", "dep": "11:33" },
-        { "station": "A", "arr": "12:50", "dep": null }
+        { "station": "SRT", "arr": null, "dep": "10:35" },
+        { "station": "VDD", "arr": "11:30", "dep": "11:33" },
+        { "station": "ADI", "arr": "12:50", "dep": null }
       ],
       "segmentFares": [180, 160]
     },
@@ -206,10 +248,10 @@
       "name": "Sabarmati–BKC Bullet",
       "railType": "bullet",
       "stops": [
-        { "station": "A", "arr": null, "dep": "14:00" },
-        { "station": "V", "arr": "14:35", "dep": "14:38" },
-        { "station": "S", "arr": "15:15", "dep": "15:18" },
-        { "station": "B", "arr": "16:28", "dep": "16:30" },
+        { "station": "ADI", "arr": null, "dep": "14:00" },
+        { "station": "VDD", "arr": "14:35", "dep": "14:38" },
+        { "station": "SRT", "arr": "15:15", "dep": "15:18" },
+        { "station": "BSR", "arr": "16:28", "dep": "16:30" },
         { "station": "M", "arr": "16:55", "dep": null }
       ],
       "segmentFares": [360, 320, 500, 280]
@@ -219,9 +261,9 @@
       "name": "Ahmedabad–Surat Return",
       "railType": "bullet",
       "stops": [
-        { "station": "A", "arr": null, "dep": "15:10" },
-        { "station": "V", "arr": "15:48", "dep": "15:50" },
-        { "station": "S", "arr": "16:30", "dep": null }
+        { "station": "ADI", "arr": null, "dep": "15:10" },
+        { "station": "VDD", "arr": "15:48", "dep": "15:50" },
+        { "station": "SRT", "arr": "16:30", "dep": null }
       ],
       "segmentFares": [340, 310]
     },
@@ -230,8 +272,8 @@
       "name": "Surat–BKC Return",
       "railType": "bullet",
       "stops": [
-        { "station": "S", "arr": null, "dep": "16:50" },
-        { "station": "B", "arr": "18:00", "dep": "18:02" },
+        { "station": "SRT", "arr": null, "dep": "16:50" },
+        { "station": "BSR", "arr": "18:00", "dep": "18:02" },
         { "station": "M", "arr": "18:25", "dep": null }
       ],
       "segmentFares": [490, 270]
@@ -606,7 +648,7 @@
   ],
   "splitSeatVariant": {
     "service": "H1",
-    "fixtureOverride": "Block all seats on both segments except C2/12A on B-S and C2/14A on S-A.",
+    "fixtureOverride": "Block all seats on both segments except C2/12A on BSR-SRT and C2/14A on SRT-ADI.",
     "expected": "One same-train seat change at Surat; offer only when accepted."
   },
   "arrival": {

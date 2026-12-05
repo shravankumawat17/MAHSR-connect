@@ -6,9 +6,18 @@ import RouteMap from '../components/RouteMap';
 import type { BookingLeg } from '../types/api';
 
 const STOPS: Record<string, string> = {
-  B: 'Boisar',
-  S: 'Surat',
-  A: 'Ahmedabad',
+  M: 'Mumbai BKC',
+  THN: 'Thane',
+  VIR: 'Virar',
+  BSR: 'Boisar',
+  VAP: 'Vapi',
+  BLM: 'Bilimora',
+  SRT: 'Surat',
+  BRC: 'Bharuch',
+  VDD: 'Vadodara',
+  AND: 'Anand',
+  ADI: 'Ahmedabad',
+  SBR: 'Sabarmati',
 };
 
 function toMinutes(hhmm: string): number {
@@ -95,7 +104,7 @@ export default function Onboard({ id, navigate }: { id: string; navigate: (to: s
     (isConnecting && legIndex === 0) ||
     (!isConnecting && activeLeg?.serviceId === 'H1' && nowMin < toMinutes(addMinutes(suratTime, delayMinutes)));
 
-  const nextStopCode = beforeSurat ? 'S' : lastLeg?.toStation || 'A';
+  const nextStopCode = beforeSurat ? 'SRT' : lastLeg?.toStation || 'ADI';
   const nextStopName = STOPS[nextStopCode] || nextStopCode;
   const nextStopScheduled = beforeSurat ? suratTime : finalBaseArr;
   const nextStopEta = addMinutes(nextStopScheduled, delayMinutes);
@@ -167,10 +176,10 @@ export default function Onboard({ id, navigate }: { id: string; navigate: (to: s
     const delayPart =
       delayMinutes > 0
         ? `Running ${delayMinutes} minutes late. Expected arrival at ${
-            STOPS[lastLeg?.toStation || 'A'] || 'Ahmedabad'
+            STOPS[lastLeg?.toStation || 'ADI'] || 'Ahmedabad'
           } is ${finalEta}.`
         : `On schedule. Expected arrival at ${
-            STOPS[lastLeg?.toStation || 'A'] || 'Ahmedabad'
+            STOPS[lastLeg?.toStation || 'ADI'] || 'Ahmedabad'
           } is ${finalEta}.`;
     const busPart = missedBus
       ? ` ${delayMinutes} minute rail delay means you will miss the ${normalBusDep} ${busName} bus. Next bus departs at ${actualBusDep}, home ETA ${homeEta}.`
@@ -205,8 +214,8 @@ export default function Onboard({ id, navigate }: { id: string; navigate: (to: s
   const routeLegsForMap = uniqueLegs.map((l) => ({
     serviceId: l.serviceId,
     railType: l.serviceId.startsWith('R') ? ('regular' as const) : ('bullet' as const),
-    from: l.fromStation || l.from || 'B',
-    to: l.toStation || l.to || 'A',
+    from: l.fromStation || l.from || 'BSR',
+    to: l.toStation || l.to || 'ADI',
     dep: l.dep || firstDep,
     arr: l.arr || finalBaseArr,
     fare: l.fare || 0,
@@ -232,7 +241,7 @@ export default function Onboard({ id, navigate }: { id: string; navigate: (to: s
             </h1>
             <p className="route tabular">
               Coach {activeLeg?.coach || 'C2'} · Seat {activeLeg?.seat || '12A'} · Destination{' '}
-              {STOPS[lastLeg?.toStation || 'A'] || 'Ahmedabad'}
+              {STOPS[lastLeg?.toStation || 'ADI'] || 'Ahmedabad'}
             </p>
           </div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -277,8 +286,8 @@ export default function Onboard({ id, navigate }: { id: string; navigate: (to: s
                   <strong>
                     Connecting trip · Leg {legIndex + 1} of {uniqueLegs.length}:
                   </strong>{' '}
-                  {activeLeg?.serviceId} ({STOPS[activeLeg?.fromStation || 'B']} →{' '}
-                  {STOPS[activeLeg?.toStation || 'S']}) · Coach {activeLeg?.coach} / Seat{' '}
+                  {activeLeg?.serviceId} ({STOPS[activeLeg?.fromStation || 'BSR']} →{' '}
+                  {STOPS[activeLeg?.toStation || 'SRT']}) · Coach {activeLeg?.coach} / Seat{' '}
                   {activeLeg?.seat}
                 </div>
                 {legIndex === 0 && (
@@ -312,7 +321,7 @@ export default function Onboard({ id, navigate }: { id: string; navigate: (to: s
                 <div style={{ marginTop: 12 }}>
                   <div className="breakdown-row">
                     <span>Destination</span>
-                    <strong>{STOPS[lastLeg?.toStation || 'A'] || 'Ahmedabad'}</strong>
+                    <strong>{STOPS[lastLeg?.toStation || 'ADI'] || 'Ahmedabad'}</strong>
                   </div>
                   <div className="breakdown-row">
                     <span>Scheduled arrival</span>

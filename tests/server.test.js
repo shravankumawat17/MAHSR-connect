@@ -28,7 +28,7 @@ setTimeout(() => {
       if (!cond) fails++;
     }
     try {
-      const s = await req('/api/runs/H1/seats?from=B&to=A', 'GET');
+      const s = await req('/api/runs/H1/seats?from=BSR&to=ADI', 'GET');
       check('seats ok', s.status === 200);
       const seats = JSON.parse(s.body);
       check('seats has C2', seats.availability.some((c) => c.coach === 'C2'));
@@ -37,8 +37,8 @@ setTimeout(() => {
       check('12A free', !!s12a && s12a.free);
 
       const journeySeats = [
-        { serviceId: 'H1', segmentIndex: 0, coach: 'C2', seat: '12A', from: 'B', to: 'S', dep: '08:30', arr: '09:40', fare: 500 },
-        { serviceId: 'H1', segmentIndex: 1, coach: 'C2', seat: '12A', from: 'S', to: 'A', dep: '09:43', arr: '11:00', fare: 700 },
+        { serviceId: 'H1', segmentIndex: 0, coach: 'C2', seat: '12A', from: 'BSR', to: 'SRT', dep: '08:30', arr: '09:40', fare: 500 },
+        { serviceId: 'H1', segmentIndex: 1, coach: 'C2', seat: '12A', from: 'SRT', to: 'ADI', dep: '09:43', arr: '11:00', fare: 700 },
       ];
 
       const h = await req('/api/holds', 'POST', {
