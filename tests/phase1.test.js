@@ -49,6 +49,16 @@ setTimeout(() => {
 
     const stations = JSON.parse((await req('/api/stations', 'GET')).body);
     check('12 stations returned', Array.isArray(stations) && stations.length === 12, String(stations && stations.length));
+    const bulletServices = (scen.services || []).filter((s) => s.railType === 'bullet');
+    const bulletStops = new Set(['M', 'BSR', 'SRT', 'ADI']);
+    check(
+      'bullet services stop only at BKC, Boisar, Surat and Ahmedabad',
+      bulletServices.length > 0 &&
+        bulletServices.every((s) => s.stops.every((stop) => bulletStops.has(stop.station))),
+      bulletServices.map((s) => s.id + ':' + s.stops.map((x) => x.station).join(',')).join(' | ')
+    );
+    const localServices = (scen.services || []).filter((s) => s.railType === 'regular');
+    check('local services serve the corridor', localServices.length >= 5, String(localServices.length));
     const planOnly = JSON.parse((await req('/api/search?date=2027-01-29&from=M&to=SBR&mode=bullet', 'GET')).body);
     check('M->SBR returns planning_only in excluded', planOnly.journeys.length === 0 && planOnly.excluded.some((e) => e.reason === 'planning_only'));
 
@@ -76,6 +86,15 @@ setTimeout(() => {
     const cheap = JSON.parse((await req('/api/search?date=2027-01-29&from=BSR&to=ADI&mode=all&sort=cheapest', 'GET')).body);
     check('capped at <= 4 results', cheap.journeys.length <= 4, String(cheap.journeys.length));
     check('cheapest first is R1->R2 (400 rail)', cheap.journeys[0] && cheap.journeys[0].journeyId === 'R1->R2' && cheap.journeys[0].railFare === 400, cheap.journeys[0] && cheap.journeys[0].journeyId);
+
+    const mixed = JSON.parse((await req('/api/search?date=2027-01-29&from=BSR&to=ADI&mode=all', 'GET')).body);
+    check(
+      'local-to-bullet transfer offered',
+      mixed.journeys.some(
+        (j) => new Set(j.legs.map((leg) => leg.railType)).size > 1
+      ),
+      mixed.journeys.map((j) => j.legs.map((leg) => leg.railType).join('+')).join(' | ')
+    );
 
     // 4. Seats endpoint includes active unexpired holds
     const seatsBefore = JSON.parse((await req('/api/runs/H1/seats?from=BSR&to=ADI&date=2027-01-29', 'GET')).body);
@@ -158,6 +177,43 @@ setTimeout(() => {
 
     const gUnknown = JSON.parse((await req('/api/guide', 'POST', { query: 'pune to ahmedabad' })).body);
     check('guide asks clarification for unknown place', gUnknown.spoken && gUnknown.spoken.includes('Pune') && !!gUnknown.followup);
+
+    const gPartyClass = JSON.parse((await req('/api/guide', 'POST', { query: 'boisar to ahmedabad on 29 jan for 2 passengers in executive chair car' })).body);
+    check('guide parses party of 2', gPartyClass.parsedFields && gPartyClass.parsedFields.party === 2, JSON.stringify(gPartyClass.parsedFields));
+    check('guide parses Executive Chair Car', gPartyClass.parsedFields && gPartyClass.parsedFields.classId === 'EC', JSON.stringify(gPartyClass.parsedFields));
+
+    // 6b. Booking derives leg details when a hold omits from/to (guided + sample seed path)
+    const h2seats = JSON.parse((await req('/api/runs/H2/seats?from=BSR&to=SRT&date=2027-01-29', 'GET')).body);
+    const h2free = h2seats.availability.flatMap((c) => c.seats.filter((s) => s.free).map((s) => ({ coach: c.coach, seat: s.label })))[0];
+    const h2hold = JSON.parse((await req('/api/holds', 'POST', {
+      date: '2027-01-29',
+      journeyId: 'H2',
+      revision: 1,
+      ownerSession: 'p1-legless',
+      seats: (h2seats.segments.length ? h2seats.segments : [0]).map((segmentIndex) => ({
+        serviceId: 'H2',
+        segmentIndex,
+        coach: h2free.coach,
+        seat: h2free.seat,
+        classId: 'CC',
+      })),
+      idempotencyKey: 'p1-legless-hold',
+    })).body);
+    const h2book = JSON.parse((await req('/api/bookings', 'POST', {
+      holdId: h2hold.holdId,
+      ownerSession: 'p1-legless',
+      passengers: [{ name: 'Legless' }],
+      idempotencyKey: 'p1-legless-book',
+    })).body);
+    check('booking derives leg details when hold omits them', !!h2book.bookingId, JSON.stringify(h2book));
+    if (h2book.bookingId) {
+      const h2trip = JSON.parse((await req('/api/trips/' + h2book.bookingId, 'GET')).body);
+      check(
+        'derived leg uses H2 stop stations',
+        h2trip.legs && h2trip.legs[0] && h2trip.legs[0].fromStation === 'BSR' && h2trip.legs[0].toStation === 'SRT',
+        JSON.stringify(h2trip.legs && h2trip.legs[0])
+      );
+    }
 
     // 7. Demo reset
     const resetRes = JSON.parse((await req('/api/demo/reset', 'POST', {})).body);

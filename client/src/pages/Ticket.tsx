@@ -5,6 +5,7 @@ import { api } from '../services/api';
 import Alerts from '../components/Alerts';
 import type { BookingLeg, TripSnapshot } from '../types/api';
 import { recordTripHistory } from '../utils/history';
+import { bookingBelongsTo, setBookingOwner } from '../utils/account';
 
 const STATION_NAMES: Record<string, string> = {
   M: 'Mumbai BKC',
@@ -76,7 +77,7 @@ function groupBoardingLegs(legs: BookingLeg[]): GroupedLeg[] {
 }
 
 export default function Ticket({ id, navigate }: { id: string; navigate: (to: string) => void }) {
-  const { setActiveTripId } = useApp();
+  const { setActiveTripId, user } = useApp();
   const [trip, setTrip] = useState<TripSnapshot | null>(null);
   const [qr, setQr] = useState<string | null>(null);
   const [qrPayload, setQrPayload] = useState<string>('');
@@ -102,7 +103,10 @@ export default function Ticket({ id, navigate }: { id: string; navigate: (to: st
       .then(async (t) => {
         if (cancelled) return;
         setTrip(t);
-        recordTripHistory(t);
+        if (bookingBelongsTo(t.bookingId || id, user)) {
+          recordTripHistory(t, user);
+          setBookingOwner(t.bookingId || id, user);
+        }
         setActiveTripId(t.tripId || t.bookingId || id);
         const ref = t.bookingId || id;
         const payload =
@@ -134,7 +138,7 @@ export default function Ticket({ id, navigate }: { id: string; navigate: (to: st
     return () => {
       cancelled = true;
     };
-  }, [id, setActiveTripId]);
+  }, [id, setActiveTripId, user]);
 
   const legs = trip?.legs || [];
   const groupedLegs = useMemo(() => groupBoardingLegs(legs), [legs]);

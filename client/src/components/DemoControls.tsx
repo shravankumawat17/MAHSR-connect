@@ -169,15 +169,24 @@ export default function DemoControls({ tripId: propTripId, navigate }: DemoContr
       <button
         ref={toggleBtnRef}
         type="button"
-        className="btn-outline demo-toggle"
+        className={`btn-outline demo-toggle${tripId ? ' is-live' : ''}`}
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         aria-controls="demo-controls-drawer"
+        aria-label={
+          open
+            ? 'Hide demo controls'
+            : tripId
+            ? `Demo is live at ${clock}. Open demo controls`
+            : 'Open demo controls'
+        }
+        title={open ? 'Hide demo controls' : tripId ? `Demo is live · clock ${clock}` : 'Open demo controls'}
       >
+        {tripId && <span className="demo-live-dot" aria-hidden="true" />}
         <span className="demo-clock-pill" aria-label={`Sample time ${clock}`}>
           {clock}
         </span>
-        <span>{open ? 'Hide demo' : 'Demo'}</span>
+        <span>{open ? 'Hide demo' : tripId ? 'Demo live' : 'Demo'}</span>
       </button>
 
       {open && (

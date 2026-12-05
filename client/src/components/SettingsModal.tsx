@@ -95,7 +95,7 @@ export function SettingsPanel({ compact = false }: { compact?: boolean }) {
     setJourneyPrefs((previous) => ({ ...previous, [key]: value }));
 
   const handleClearHistory = () => {
-    clearHistory();
+    clearHistory(user);
     setCleared('Journey history cleared.');
     window.setTimeout(() => setCleared(''), 3200);
   };

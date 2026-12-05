@@ -17,6 +17,7 @@ import Dashboard from './pages/Dashboard';
 import History from './pages/History';
 import Settings from './pages/Settings';
 import Notifications from './pages/Notifications';
+import Support from './pages/Support';
 import Navbar from './components/Navbar';
 import { SettingsModal } from './components/SettingsModal';
 
@@ -46,6 +47,7 @@ const ROUTES: Route[] = [
   { path: '/history', component: History },
   { path: '/settings', component: Settings },
   { path: '/notifications', component: Notifications },
+  { path: '/support', component: Support },
 ];
 
 function resolve(pathname: string) {
@@ -78,6 +80,9 @@ function pageSummary(pathname: string, tripId: string | null, platform: number, 
   }
   if (pathname === '/notifications') {
     return 'Notifications. Journey events, platform changes, delays and first run tips.';
+  }
+  if (pathname === '/support') {
+    return 'Raise an issue. Choose a category, dictate or type your complaint, and prepare an email draft to send from your own email app.';
   }
   if (pathname === '/plan' || pathname === '/guide') {
     return 'Assisted planning and voice guide. Type a plain-language request or tap a question chip.';
@@ -208,7 +213,7 @@ export default function App() {
   if (!ready) return null;
 
   const { Component, params } = resolve(pathname);
-  const tripId = activeTripId || sessionStorage.getItem('mahsr_booking_id');
+  const tripId = activeTripId;
   const tripHref = tripId ? `/trip/${tripId}` : '/trip';
 
   const isSearchActive = ['/', '/search', '/results', '/seat', '/review'].includes(pathname);
@@ -257,7 +262,6 @@ export default function App() {
         tripHref={tripHref}
         speaking={speaking}
         onVoiceToggle={handleVoiceToggle}
-        onSearchShortcut={focusSearch}
         onOpenSettings={() => setSettingsOpen(true)}
         activeTripId={activeTripId}
       />
@@ -273,15 +277,24 @@ export default function App() {
         {demoError && <div className="status error" role="alert">{demoError}</div>}
         {bookingStep >= 0 && (
           <ol className="booking-progress" aria-label={t('booking.progress')}>
-            {bookingSteps.map((step, index) => (
-              <li
-                key={step.path}
-                aria-current={index === bookingStep ? 'step' : undefined}
-                className={index < bookingStep ? 'is-complete' : undefined}
-              >
-                {step.label}
-              </li>
-            ))}
+            {bookingSteps.map((step, index) => {
+              const done = index < bookingStep;
+              return (
+                <li
+                  key={step.path}
+                  aria-current={index === bookingStep ? 'step' : undefined}
+                  className={done ? 'is-complete' : undefined}
+                >
+                  <span className="booking-step-index" aria-hidden="true">
+                    {done ? '✓' : index + 1}
+                  </span>
+                  <span className="booking-step-label">
+                    {step.label}
+                    <small aria-hidden="true">{index + 1}/{bookingSteps.length}</small>
+                  </span>
+                </li>
+              );
+            })}
           </ol>
         )}
         <div key={pageKey} className="page-transition">

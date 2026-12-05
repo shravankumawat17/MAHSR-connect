@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useApp } from '../context/AppContext';
 import { getHistory, clearHistory, type JourneyHistoryEntry, type HistoryStatus } from '../utils/history';
 import EmptyState from '../components/EmptyState';
 
@@ -37,7 +38,8 @@ function matches(entry: JourneyHistoryEntry, query: string): boolean {
 }
 
 export default function History({ navigate }: { navigate: (to: string) => void }) {
-  const [entries, setEntries] = useState<JourneyHistoryEntry[]>(() => getHistory());
+  const { user } = useApp();
+  const [entries, setEntries] = useState<JourneyHistoryEntry[]>(() => getHistory(user));
   const [filter, setFilter] = useState<Filter>('all');
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<Sort>('recent');
@@ -63,7 +65,7 @@ export default function History({ navigate }: { navigate: (to: string) => void }
   }, [entries]);
 
   const handleClear = () => {
-    clearHistory();
+    clearHistory(user);
     setEntries([]);
     setConfirmClear(false);
   };

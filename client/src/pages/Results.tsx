@@ -37,8 +37,8 @@ function fmtDuration(mins: number): string {
 function railChip(t: string) {
   const isBullet = t === 'bullet';
   return (
-    <span className={isBullet ? 'journey-service-type is-bullet' : 'journey-service-type'}>
-      {isBullet ? 'Bullet' : 'Regular'}
+    <span className={isBullet ? 'journey-service-type is-bullet' : 'journey-service-type is-local'}>
+      {isBullet ? 'Bullet' : 'Local'}
     </span>
   );
 }
@@ -262,7 +262,7 @@ export default function Results({ navigate }: { navigate: (to: string) => void }
           <summary>
             <span>Filters and feeders</span>
             <span className="results-mode">
-              {mode === 'bullet' ? 'Bullet only' : mode === 'regular' ? 'Regular only' : 'Bullet and regular'}
+              {mode === 'bullet' ? 'Bullet only' : mode === 'regular' ? 'Local only' : 'Bullet and local'}
               {stepFree && ' · Step-free'}
             </span>
           </summary>
@@ -285,7 +285,7 @@ export default function Results({ navigate }: { navigate: (to: string) => void }
               <label htmlFor="res-mode">Train type</label>
               <select id="res-mode" value={mode} onChange={(event) => setMode(event.target.value)}>
                 <option value="bullet">Bullet only</option>
-                <option value="regular">Regular only</option>
+                <option value="regular">Local only</option>
                 <option value="both">Both</option>
               </select>
             </div>
@@ -522,7 +522,7 @@ export default function Results({ navigate }: { navigate: (to: string) => void }
                         {index > 0 && selectedJourney.interchange != null && (
                           <p className="journey-timeline-transfer">{t('results.changeWait', { minutes: selectedJourney.interchange })}</p>
                         )}
-                        <strong>{leg.serviceId} <span aria-hidden="true">·</span> {leg.railType === 'bullet' ? 'Bullet' : 'Regular'}</strong>
+                        <strong>{leg.serviceId} <span aria-hidden="true">·</span> {leg.railType === 'bullet' ? 'Bullet' : 'Local'}</strong>
                         <p>{cityName(leg.from)} <time dateTime={leg.dep}>{leg.dep}</time> → {cityName(leg.to)} <time dateTime={leg.arr}>{leg.arr}</time> <span aria-hidden="true">·</span> {fmtFare(leg.fare)}</p>
                       </li>
                     ))}

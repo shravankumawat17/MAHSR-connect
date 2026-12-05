@@ -12,7 +12,7 @@ export default function UserAvatarMenu({ onNavigate, onOpenSettings }: UserAvata
   const { user, signOut, themeMode, resolvedTheme } = useApp();
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
-  const bookings = getHistory().length;
+  const bookings = getHistory(user).length;
 
   useEffect(() => {
     if (!open) return;
@@ -110,6 +110,14 @@ export default function UserAvatarMenu({ onNavigate, onOpenSettings }: UserAvata
             </button>
             <button type="button" role="menuitem" onClick={() => go('/notifications')}>
               <span aria-hidden="true">🔔</span> Notifications
+            </button>
+            <button type="button" role="menuitem" onClick={() => go('/support')}>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="9" />
+                <circle cx="12" cy="12" r="3.5" />
+                <path d="m5.6 5.6 3.8 3.8M14.6 14.6l3.8 3.8M18.4 5.6l-3.8 3.8M9.4 14.6l-3.8 3.8" />
+              </svg>
+              Raise an issue
             </button>
             <button
               type="button"

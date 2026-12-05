@@ -1,0 +1,226 @@
+.support-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
+}
+
+.support-preview {
+  position: sticky;
+  top: 84px;
+}
+
+.support-categories {
+  min-width: 0;
+  margin: 0 0 16px;
+  padding: 0;
+  border: 0;
+}
+
+.support-categories legend {
+  margin-bottom: 6px;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.support-category-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 8px;
+}
+
+.support-category {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--panel);
+  color: var(--text);
+  font-size: 0.875rem;
+  font-weight: 650;
+  line-height: 1.3;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.support-category::before {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--border-strong);
+  border-radius: 50%;
+  background: var(--panel);
+  content: "";
+}
+
+.support-category.is-active {
+  border-color: var(--brand-blue);
+  background: var(--brand-blue-soft);
+  color: var(--brand-blue-dark);
+}
+
+.support-category.is-active::before {
+  border-color: var(--brand-blue);
+  background: var(--brand-blue);
+  box-shadow: inset 0 0 0 3px var(--panel);
+}
+
+.support-category:has(input:focus-visible) {
+  outline: var(--focus);
+  outline-offset: 2px;
+}
+
+.support-category input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.support-field-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+
+.support-field-head label {
+  margin: 0;
+}
+
+.support-form textarea {
+  width: 100%;
+  min-height: 10rem;
+  resize: vertical;
+}
+
+.support-dictate {
+  min-height: 36px;
+  padding: 4px 11px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+
+.support-dictate.is-listening {
+  border-color: var(--brand-amber);
+  background: var(--amber-soft);
+  color: #6b4c05;
+}
+
+.support-hint {
+  margin: 6px 0 0;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+
+.support-hint-warn {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--amber-soft);
+  color: #6b4c05;
+}
+
+.support-hint code {
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
+}
+
+.support-error {
+  margin: 6px 0 0;
+  color: #8a1f1f;
+  font-size: 0.8125rem;
+  font-weight: 650;
+}
+
+.support-dictation-status {
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+
+.support-preview-meta {
+  display: grid;
+  gap: 10px;
+  margin: 0 0 14px;
+}
+
+.support-preview-meta div {
+  display: grid;
+  gap: 2px;
+}
+
+.support-preview-meta dt {
+  color: var(--text-muted);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.support-preview-meta dd {
+  margin: 0;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.support-draft {
+  max-height: 340px;
+  margin: 0 0 14px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.8125rem;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+
+.support-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.support-notice {
+  margin: 10px 0 0;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+
+@media (max-width: 980px) {
+  .support-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .support-preview {
+    position: static;
+  }
+}
+
+html[data-theme='dark'] .support-error {
+  color: #ffb3b3;
+}
+
+html[data-theme='dark'] .support-hint-warn {
+  color: #ffda87;
+}
+
+html[data-theme='dark'] .support-dictate.is-listening {
+  color: #ffda87;
+}

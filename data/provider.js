@@ -208,6 +208,13 @@ const DEFAULT_BASE_SEATS = {
   H7: 14,
   H8: 9,
   H9: 11,
+  L1: 24,
+  L2: 24,
+  L4: 20,
+  L5: 16,
+  L6: 20,
+  L7: 20,
+  L8: 16,
 };
 
 function isValidDateInWindow(dateStr) {

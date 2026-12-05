@@ -1,7 +1,8 @@
-import { useMemo } from 'react';
+import { useEffect, useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { useNotifications } from '../hooks/useNotifications';
 import { getHistory } from '../utils/history';
+import { ensureSampleJourney, isSampleUser } from '../utils/sampleJourney';
 import { computeJourneyStats, earnedBadges } from '../utils/engagement';
 import BadgeCollection from '../components/BadgeCollection';
 import EmptyState from '../components/EmptyState';
@@ -22,11 +23,33 @@ function currency(value: number): string {
 }
 
 export default function Dashboard({ navigate }: { navigate: (to: string) => void }) {
-  const { user, activeTripId } = useApp();
-  const history = useMemo(() => getHistory(), []);
+  const { user, activeTripId, sessionId, scenario, setActiveTripId } = useApp();
+  const [history, setHistory] = useState(() => getHistory(user));
+  const [seeding, setSeeding] = useState(false);
+
+  useEffect(() => {
+    setHistory(getHistory(user));
+    if (!isSampleUser(user)) return;
+    let cancelled = false;
+    setSeeding(true);
+    ensureSampleJourney(user, sessionId, scenario?.date || '2027-01-29')
+      .then((tripId) => {
+        if (cancelled) return;
+        setHistory(getHistory(user));
+        if (tripId) setActiveTripId(tripId);
+      })
+      .finally(() => {
+        if (!cancelled) setSeeding(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user, sessionId, scenario?.date, setActiveTripId]);
+
   const stats = computeJourneyStats(history);
   const badges = earnedBadges(stats);
   const latest = history[0];
+  const sampleUser = isSampleUser(user);
   const { notifications, unreadCount } = useNotifications();
   const preview = notifications.slice(0, 4);
 
@@ -91,6 +114,7 @@ export default function Dashboard({ navigate }: { navigate: (to: string) => void
                 <h2 id="next-trip-title">Your journey</h2>
               </div>
               {activeTripId && <span className="live-chip">Live</span>}
+              {sampleUser && latest && <span className="chip">Prebooked sample</span>}
             </div>
 
             {latest ? (
@@ -137,6 +161,12 @@ export default function Dashboard({ navigate }: { navigate: (to: string) => void
                   </button>
                 </div>
               </div>
+            ) : seeding ? (
+              <EmptyState
+                icon="🚄"
+                title="Preparing your sample journey"
+                message="Setting up the one prebooked demo trip for this sample account."
+              />
             ) : (
               <EmptyState
                 icon="🚄"
@@ -202,6 +232,16 @@ export default function Dashboard({ navigate }: { navigate: (to: string) => void
               <button type="button" onClick={() => navigate('/settings')}>
                 <span aria-hidden="true">⚙️</span>
                 Preferences
+              </button>
+              <button type="button" onClick={() => navigate('/support')}>
+                <span aria-hidden="true">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <circle cx="12" cy="12" r="9" />
+                    <circle cx="12" cy="12" r="3.5" />
+                    <path d="m5.6 5.6 3.8 3.8M14.6 14.6l3.8 3.8M18.4 5.6l-3.8 3.8M9.4 14.6l-3.8 3.8" />
+                  </svg>
+                </span>
+                Raise an issue
               </button>
               <button type="button" onClick={() => navigate('/guide')}>
                 <span aria-hidden="true">♿</span>

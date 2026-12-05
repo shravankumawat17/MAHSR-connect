@@ -938,7 +938,7 @@ function buildExplain(j) {
     parts.push(
       leg.serviceId +
         ' ' +
-        (leg.railType === 'bullet' ? 'Bullet' : 'Regular') +
+        (leg.railType === 'bullet' ? 'Bullet' : 'Local') +
         ' ' +
         provider.getStation(leg.from).name +
         '→' +
@@ -1210,6 +1210,20 @@ function computeBookingHmac(bookingId, date, passengersJson, legs) {
   return crypto.createHmac('sha256', getQrSecret()).update(payload).digest('hex');
 }
 
+function legDetailsForSeat(seat) {
+  if (seat.from && seat.to) return { from: seat.from, to: seat.to, dep: seat.dep, arr: seat.arr };
+  const svc = provider.getServices().find((item) => item.id === seat.serviceId);
+  const fromStop = svc && svc.stops[seat.segmentIndex];
+  const toStop = svc && svc.stops[seat.segmentIndex + 1];
+  if (!fromStop || !toStop) return null;
+  return {
+    from: seat.from || fromStop.station,
+    to: seat.to || toStop.station,
+    dep: seat.dep || fromStop.dep || fromStop.arr,
+    arr: seat.arr || toStop.arr || toStop.dep,
+  };
+}
+
 // confirm booking
 app.post('/api/bookings', (req, res) => {
   try {
@@ -1276,6 +1290,10 @@ app.post('/api/bookings', (req, res) => {
           const seatClassId = resolveSeatClassId(s);
           const cls = provider.getClass(seatClassId);
           if (!cls) throw new Error('invalid class: ' + seatClassId);
+          const details = legDetailsForSeat(s);
+          if (!details) {
+            throw new Error('missing leg details for ' + s.serviceId + ' segment ' + s.segmentIndex);
+          }
           const legFare = Math.round(segFare(s.serviceId, s.segmentIndex) * (cls.fareMultiplier || 1));
           const legZone = defaultZoneForService(s.serviceId, s.coach);
           insertedLegs.push({ classId: cls.id, coach: s.coach, seat: s.seat });
@@ -1285,10 +1303,10 @@ app.post('/api/bookings', (req, res) => {
             bookingId,
             li++,
             s.serviceId,
-            s.from,
-            s.to,
-            s.dep,
-            s.arr,
+            details.from,
+            details.to,
+            details.dep,
+            details.arr,
             s.coach,
             s.seat,
             legFare,
@@ -1864,6 +1882,32 @@ function parseGuideQuery(raw) {
   else if (q.includes('all') || q.includes('both') || q.includes('any')) parsedFields.mode = 'all';
   else if (q.includes('bullet') || q.includes('fast') || q.includes('high speed')) parsedFields.mode = 'bullet';
 
+  // Passengers
+  const wordNumbers = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, solo: 1, couple: 2 };
+  const partyDigits = /(?:party of|group of|for)\s+(\d{1,2})\s*(?:passengers?|people|persons?|adults?|travell?ers?|of us)?/.exec(q)
+    || /(\d{1,2})\s*(?:passengers?|people|persons?|adults?|travell?ers?|of us)/.exec(q);
+  if (partyDigits) {
+    const n = parseInt(partyDigits[1], 10);
+    if (n >= 1 && n <= 6) parsedFields.party = n;
+  } else {
+    for (const [word, n] of Object.entries(wordNumbers)) {
+      if (new RegExp(`\\b${word}\\b`).test(q) && (q.includes('passenger') || q.includes('people') || q.includes('travell') || q.includes('adult') || q.includes('just me'))) {
+        parsedFields.party = n;
+        break;
+      }
+    }
+    if ((q.includes('just me') || q.includes('only me') || q.includes('myself')) && !parsedFields.party) {
+      parsedFields.party = 1;
+    }
+  }
+
+  // Travel class
+  if (q.includes('executive') || q.includes('first class') || /\bec\b/.test(q)) {
+    parsedFields.classId = 'EC';
+  } else if (q.includes('chair car') || q.includes('economy') || q.includes('second class') || /\bcc\b/.test(q)) {
+    parsedFields.classId = 'CC';
+  }
+
   // Budget
   const budgetMatch = /(?:₹|rs\.?|inr|budget|under|below|max)\s*(\d{2,5})/i.exec(q) || /(\d{3,5})\s*(?:rs|rupees|inr)/i.exec(q);
   if (budgetMatch) parsedFields.budget = parseInt(budgetMatch[1], 10);
@@ -1914,7 +1958,7 @@ function buildGuideSystemPrompt(trip, legs, demoState) {
     'If the user mentions any station outside the 12 corridor stations (M, THN, VIR, BSR, VAP, BLM, SRT, BRC, VDD, AND, ADI, SBR), state that only the Mumbai BKC – Sabarmati corridor is supported and ask which corridor stations they are travelling between.',
     'If the user asks for 2027-01-28 (28 Jan) on bullet/H1, note that H1 has 0 through-seats on 28 Jan and suggest checking 29 Jan (8 seats) or 30 Jan (14 seats) or alternative connections.',
     'Return ONLY valid JSON (no markdown fences, no extra text):',
-    '{"spoken": string, "followup": string|null, "parsedFields": {"from"?: "M"|"THN"|"VIR"|"BSR"|"VAP"|"BLM"|"SRT"|"BRC"|"VDD"|"AND"|"ADI"|"SBR", "to"?: "M"|"THN"|"VIR"|"BSR"|"VAP"|"BLM"|"SRT"|"BRC"|"VDD"|"AND"|"ADI"|"SBR", "date"?: "YYYY-MM-DD", "mode"?: "bullet"|"regular"|"all", "budget"?: number|null, "sort"?: "cheapest"|"fastest"|"effort", "stepFree"?: boolean}}',
+    '{"spoken": string, "followup": string|null, "parsedFields": {"from"?: "M"|"THN"|"VIR"|"BSR"|"VAP"|"BLM"|"SRT"|"BRC"|"VDD"|"AND"|"ADI"|"SBR", "to"?: "M"|"THN"|"VIR"|"BSR"|"VAP"|"BLM"|"SRT"|"BRC"|"VDD"|"AND"|"ADI"|"SBR", "date"?: "YYYY-MM-DD", "mode"?: "bullet"|"regular"|"all", "party"?: number, "classId"?: "EC"|"CC", "budget"?: number|null, "sort"?: "cheapest"|"fastest"|"effort", "stepFree"?: boolean}}',
   ].join('\n');
 }
 
@@ -1929,6 +1973,8 @@ function sanitizeParsedFields(raw, baseline) {
   if (validStations.has(raw.to)) out.to = raw.to;
   if (provider.isValidDateInWindow(raw.date)) out.date = raw.date;
   if (validModes.has(raw.mode)) out.mode = raw.mode;
+  if (Number.isInteger(raw.party) && raw.party >= 1 && raw.party <= 6) out.party = raw.party;
+  if (raw.classId === 'EC' || raw.classId === 'CC') out.classId = raw.classId;
   if (typeof raw.budget === 'number' && Number.isFinite(raw.budget) && raw.budget > 0) {
     out.budget = Math.round(raw.budget);
   } else if (raw.budget === null && baseline.budget === undefined) {

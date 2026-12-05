@@ -135,21 +135,6 @@
   flex-shrink: 0;
 }
 
-.demo-mode-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 10px;
-  border-radius: 999px;
-  background: linear-gradient(92deg, #fff3d9, #ffe6b0);
-  border: 1px solid #f0c66d;
-  color: #5a3c00;
-  font-size: 11.5px;
-  font-weight: 800;
-  letter-spacing: 0.02em;
-  white-space: nowrap;
-}
-
 .pulse-dot {
   width: 7px;
   height: 7px;
@@ -166,38 +151,6 @@
   100% {
     box-shadow: 0 0 0 8px rgba(217, 138, 0, 0);
   }
-}
-
-.search-shortcut {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  min-height: 38px;
-  padding: 6px 10px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--panel);
-  color: var(--text-muted);
-  font-size: 12.5px;
-  font-weight: 650;
-  transition: border-color 160ms ease, box-shadow 160ms ease, color 160ms ease;
-}
-
-.search-shortcut:hover {
-  border-color: var(--brand-blue);
-  color: var(--brand-blue-dark);
-  box-shadow: 0 4px 14px -8px rgba(25, 85, 187, 0.65);
-}
-
-.search-shortcut kbd {
-  font: inherit;
-  font-size: 10.5px;
-  font-weight: 800;
-  padding: 1px 5px;
-  border-radius: 5px;
-  border: 1px solid var(--border-strong);
-  background: var(--bg);
-  color: var(--text-muted);
 }
 
 .notifications-bell,
@@ -698,15 +651,6 @@
     padding: 8px 9px;
     font-size: 13px;
   }
-  .search-shortcut-label,
-  .search-shortcut kbd {
-    display: none;
-  }
-  .search-shortcut {
-    min-width: 38px;
-    justify-content: center;
-    padding: 6px 9px;
-  }
 }
 
 @media (max-width: 1080px) {
@@ -722,9 +666,6 @@
 }
 
 @media (max-width: 900px) {
-  .search-shortcut {
-    display: none;
-  }
   .avatar-name {
     display: none;
   }
@@ -779,9 +720,6 @@
   .navbar-mobile-links {
     grid-template-columns: minmax(0, 1fr);
   }
-  .demo-mode-badge {
-    display: none;
-  }
   .lang-select {
     display: none;
   }
@@ -829,21 +767,13 @@ html[data-theme='dark'] .notifications-bell.is-open {
   color: #cfe6ff;
 }
 
-html[data-theme='dark'] .search-shortcut,
 html[data-theme='dark'] .notifications-bell,
 html[data-theme='dark'] .theme-toggle,
 html[data-theme='dark'] .avatar-trigger,
-html[data-theme='dark'] .navbar-burger,
-html[data-theme='dark'] .search-shortcut kbd {
+html[data-theme='dark'] .navbar-burger {
   background: var(--panel);
   border-color: var(--border-strong);
   color: var(--text);
-}
-
-html[data-theme='dark'] .demo-mode-badge {
-  background: #3d2b00;
-  border-color: #6b4c00;
-  color: #ffda87;
 }
 
 html[data-theme='dark'] .unread-dot {
@@ -864,8 +794,7 @@ html[data-theme='dark'] .avatar-signout:hover {
   .navbar-burger span,
   .notifications-bell,
   .theme-toggle,
-  .avatar-trigger,
-  .search-shortcut {
+  .avatar-trigger {
     transition: none;
   }
   .voice-nav-btn.is-speaking,

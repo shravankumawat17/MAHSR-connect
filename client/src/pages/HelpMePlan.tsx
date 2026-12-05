@@ -18,7 +18,7 @@ const PLANNING_DATES = [
   ['2027-01-30', 'Sat, 30 Jan 2027'],
 ];
 
-const TRAIN_TYPES = { bullet: 'Bullet only', regular: 'Regular only', both: 'Bullet and regular' };
+const TRAIN_TYPES = { bullet: 'Bullet only', regular: 'Local only', both: 'Bullet and local' };
 const PRIORITIES = { fastest: 'Earliest arrival', cheapest: 'Lowest door to door total', effort: 'Least effort' };
 
 export default function HelpMePlan({ navigate }: { navigate: (to: string) => void }) {

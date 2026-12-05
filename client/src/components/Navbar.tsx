@@ -14,7 +14,6 @@ export interface NavbarProps {
   tripHref: string;
   speaking: boolean;
   onVoiceToggle: () => void;
-  onSearchShortcut: () => void;
   onOpenSettings: () => void;
   activeTripId: string | null;
 }
@@ -39,7 +38,6 @@ export default function Navbar({
   tripHref,
   speaking,
   onVoiceToggle,
-  onSearchShortcut,
   onOpenSettings,
   activeTripId,
 }: NavbarProps) {
@@ -54,7 +52,7 @@ export default function Navbar({
     pathname.startsWith('/onboard') ||
     pathname.startsWith('/arrival') ||
     pathname.startsWith('/ticket');
-  const accountActive = ['/dashboard', '/history', '/settings', '/notifications'].includes(pathname);
+  const accountActive = ['/dashboard', '/history', '/settings', '/notifications', '/support'].includes(pathname);
 
   const go = (to: string) => {
     setMobileOpen(false);
@@ -151,33 +149,10 @@ export default function Navbar({
           </svg>
           <span className="voice-nav-label">{speaking ? 'Stop voice' : t('nav.voiceGuide')}</span>
         </button>
-
-        <DemoControls tripId={activeTripId || undefined} navigate={navigate} />
       </nav>
 
       <div className="header-right navbar-actions">
-        {activeTripId && (
-          <span className="demo-mode-badge" title="Sample trip data">
-            <span className="pulse-dot" aria-hidden="true" />
-            Demo live
-          </span>
-        )}
-
-        <button
-          type="button"
-          className="search-shortcut"
-          onClick={onSearchShortcut}
-          aria-label="Focus train search (Control K)"
-          title="Search trains (Ctrl/Cmd + K)"
-        >
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <circle cx="11" cy="11" r="7.5" />
-            <path d="m21 21-4.4-4.4" />
-          </svg>
-          <span className="search-shortcut-label">Search</span>
-          <kbd>⌘K</kbd>
-        </button>
-
+        <DemoControls tripId={activeTripId || undefined} navigate={navigate} />
         <div className="navbar-notifications">
           <button
             type="button"
@@ -281,16 +256,6 @@ export default function Navbar({
               }}
             >
               Settings
-            </button>
-            <button
-              type="button"
-              className="btn-outline"
-              onClick={() => {
-                setMobileOpen(false);
-                onSearchShortcut();
-              }}
-            >
-              Search trains
             </button>
             <A11yControls />
           </div>

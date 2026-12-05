@@ -3,6 +3,14 @@ import { useState, useEffect, useMemo, useRef } from 'react';
 import QRCode from 'qrcode';
 import { useApp } from '../context/AppContext';
 import { api, ApiError } from '../services/api';
+import {
+  hhmmToMinutes,
+  loadStopPlaces,
+  saveBookingStops,
+  saveStopPlaces,
+  subtractMinutes,
+} from '../utils/pickup';
+import { setBookingOwner } from '../utils/account';
 
 const STATION_NAMES: Record<string, string> = {
   M: 'Mumbai BKC',
@@ -91,6 +99,17 @@ export default function Review({ navigate }: { navigate: (to: string) => void })
       return user?.name || 'Aarav Mehta';
     }
   });
+  const initialStops = loadStopPlaces(user);
+  const [pickupPlace, setPickupPlace] = useState(
+    () => sessionStorage.getItem('mahsr_pickup_place') || initialStops.pickup
+  );
+  const [dropoffPlace, setDropoffPlace] = useState(
+    () => sessionStorage.getItem('mahsr_dropoff_place') || initialStops.dropoff
+  );
+  const [schedulePickup, setSchedulePickup] = useState(false);
+  const [leadMinutes, setLeadMinutes] = useState(30);
+  const [geoStatus, setGeoStatus] = useState('');
+  const [geoBusy, setGeoBusy] = useState(false);
   const [payMethod, setPayMethod] = useState<'upi' | 'card' | 'netbanking'>('upi');
   const [dialogOpen, setDialogOpen] = useState(false);
   const [payQr, setPayQr] = useState<string | null>(null);
@@ -289,6 +308,70 @@ export default function Review({ navigate }: { navigate: (to: string) => void })
   const firstLeg = legs[0];
   const lastLeg = legs[legs.length - 1];
 
+  const scheduleBase = firstMile?.leaveBy || firstLeg?.dep;
+  const scheduleTime =
+    schedulePickup && scheduleBase ? subtractMinutes(scheduleBase, leadMinutes) : null;
+
+  const firstMileMinutes =
+    firstMile && firstMile.mode !== 'none'
+      ? firstMile.mode === 'cab'
+        ? (firstMile.pickupMinutes || 0) + (firstMile.driveMinutes || 0)
+        : firstMile.leaveBy && firstMile.arriveEntrance
+          ? Math.max(0, hhmmToMinutes(firstMile.arriveEntrance) - hhmmToMinutes(firstMile.leaveBy))
+          : firstMile.walkMinutes != null
+            ? firstMile.walkMinutes + (firstMile.bufferMinutes || 0)
+            : null
+      : null;
+
+  const lastMileMinutes =
+    lastMile && lastMile.mode !== 'none'
+      ? lastMile.mode === 'cab'
+        ? (lastMile.pickupMinutes || 0) + (lastMile.driveMinutes || 0)
+        : (lastMile.rideMinutes || 0) + (lastMile.walkHomeMinutes || 0)
+      : null;
+
+  const persistStops = () => {
+    const places = { pickup: pickupPlace, dropoff: dropoffPlace };
+    saveStopPlaces(user, places);
+    try {
+      sessionStorage.setItem('mahsr_pickup_place', pickupPlace);
+      sessionStorage.setItem('mahsr_dropoff_place', dropoffPlace);
+    } catch {
+      // ignore session storage limits
+    }
+  };
+
+  const useCurrentLocation = () => {
+    if (!('geolocation' in navigator)) {
+      setGeoStatus('Location is not available in this browser. Enter the pickup address manually.');
+      return;
+    }
+    setGeoBusy(true);
+    setGeoStatus('Requesting your location…');
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        const label = `Current location · ${position.coords.latitude.toFixed(4)}, ${position.coords.longitude.toFixed(4)}`;
+        setPickupPlace(label);
+        setGeoBusy(false);
+        setGeoStatus('Pickup set to your current location. You can edit it before booking.');
+        try {
+          sessionStorage.setItem('mahsr_pickup_place', label);
+        } catch {
+          // ignore
+        }
+      },
+      (geoError) => {
+        setGeoBusy(false);
+        setGeoStatus(
+          geoError.code === geoError.PERMISSION_DENIED
+            ? 'Location permission was denied. Enter the pickup address manually.'
+            : 'Could not read your location. Enter the pickup address manually.'
+        );
+      },
+      { enableHighAccuracy: false, timeout: 8000, maximumAge: 60000 }
+    );
+  };
+
   const openConfirmDialog = () => {
     if (!name.trim()) {
       setError('Please enter the passenger name.');
@@ -353,7 +436,18 @@ export default function Review({ navigate }: { navigate: (to: string) => void })
       });
 
       setActiveTripId(b.bookingId);
+      setBookingOwner(b.bookingId, user);
       setBooked(b);
+      const plan = {
+        pickup: pickupPlace.trim(),
+        dropoff: dropoffPlace.trim(),
+        scheduleEnabled: schedulePickup,
+        leadMinutes,
+        pickupTime: scheduleTime,
+        savedAt: new Date().toISOString(),
+      };
+      saveStopPlaces(user, plan);
+      saveBookingStops(b.bookingId, plan);
       setDialogOpen(false);
       navigate('/ticket/' + b.bookingId);
     } catch (e: any) {
@@ -476,37 +570,117 @@ export default function Review({ navigate }: { navigate: (to: string) => void })
             </div>
           </section>
 
-          {((firstMile && firstMile.mode !== 'none') || (lastMile && lastMile.mode !== 'none')) && (
-            <section className="booking-panel booking-section" aria-labelledby="external-estimate-title">
-              <div className="booking-section-heading">
-                <h2 id="external-estimate-title">Travel to and from the stations</h2>
+          <section className="booking-panel booking-section" aria-labelledby="pickup-dropoff-title">
+            <div className="booking-section-heading">
+              <h2 id="pickup-dropoff-title">Pickup and drop-off</h2>
+              <span>{stationName(firstLeg?.fromStation || firstLeg?.from)} to {stationName(lastLeg?.toStation || lastLeg?.to)}</span>
+            </div>
+            <div className="booking-field-row">
+              <div className="field">
+                <label htmlFor="pickup-place">Pickup · to {stationName(firstLeg?.fromStation || firstLeg?.from)} station</label>
+                <input
+                  id="pickup-place"
+                  value={pickupPlace}
+                  onChange={(event) => setPickupPlace(event.target.value)}
+                  onBlur={persistStops}
+                  placeholder="Home, hotel or landmark"
+                />
+                <button
+                  type="button"
+                  className="btn-ghost booking-inline-action"
+                  onClick={useCurrentLocation}
+                  disabled={geoBusy}
+                >
+                  {geoBusy ? 'Finding location…' : 'Use my current location'}
+                </button>
+                {geoStatus && (
+                  <p className="booking-meta" role="status">
+                    {geoStatus}
+                  </p>
+                )}
               </div>
-              <dl className="booking-facts">
-                {firstMile && firstMile.mode !== 'none' && (
-                  <div>
-                    <dt>
-                      <strong>First mile · {firstMile.name || firstMile.mode}</strong>
-                      {firstMile.from && firstMile.to && <span>{firstMile.from} to {firstMile.to}</span>}
-                    </dt>
-                    <dd className="tabular">{fmtFare(firstMile.fare || 0)} est.</dd>
-                  </div>
-                )}
-                {lastMile && lastMile.mode !== 'none' && (
-                  <div>
-                    <dt>
-                      <strong>Last mile · {lastMile.name || lastMile.mode}</strong>
-                      {lastMile.from && lastMile.to && <span>{lastMile.from} to {lastMile.to}</span>}
-                    </dt>
-                    <dd className="tabular">{fmtFare(lastMile.fare || 0)} est.</dd>
-                  </div>
-                )}
-              </dl>
-              <p className="booking-meta">
-                Pay local operators separately.
-                {externalEstimateTotal > 0 && ` Estimated total ${fmtFare(externalEstimateTotal)}.`}
-              </p>
-            </section>
-          )}
+              <div className="field">
+                <label htmlFor="dropoff-place">Drop-off · from {stationName(lastLeg?.toStation || lastLeg?.to)} station</label>
+                <input
+                  id="dropoff-place"
+                  value={dropoffPlace}
+                  onChange={(event) => setDropoffPlace(event.target.value)}
+                  onBlur={persistStops}
+                  placeholder="Home, hotel or landmark"
+                />
+              </div>
+            </div>
+
+            <dl className="booking-facts">
+              {firstMile && firstMile.mode !== 'none' && (
+                <div>
+                  <dt>
+                    <strong>To {stationName(firstLeg?.fromStation || firstLeg?.from)} · {firstMile.name || firstMile.mode}</strong>
+                    <span>
+                      {firstMile.mode === 'station'
+                        ? 'Already at the station entrance'
+                        : `Leave by ${firstMile.leaveBy || 'the scheduled time'}${firstMile.arriveEntrance ? `, reach the entrance by ${firstMile.arriveEntrance}` : ''}`}
+                    </span>
+                  </dt>
+                  <dd className="tabular">
+                    {firstMileMinutes != null ? `~${firstMileMinutes} min` : 'Est. time at search'}
+                    {firstMile.fare ? ` · ${fmtFare(firstMile.fare)}` : ''}
+                  </dd>
+                </div>
+              )}
+              {lastMile && lastMile.mode !== 'none' && (
+                <div>
+                  <dt>
+                    <strong>From {stationName(lastLeg?.toStation || lastLeg?.to)} · {lastMile.name || lastMile.mode}</strong>
+                    <span>
+                      {lastMile.from && lastMile.to && `${lastMile.from} to ${lastMile.to}`}
+                      {lastMile.homeArrival && ` · home arrival ${lastMile.homeArrival}`}
+                    </span>
+                  </dt>
+                  <dd className="tabular">
+                    {lastMileMinutes != null ? `~${lastMileMinutes} min` : 'Est. time at search'}
+                    {lastMile.fare ? ` · ${fmtFare(lastMile.fare)}` : ''}
+                  </dd>
+                </div>
+              )}
+            </dl>
+
+            <div className="booking-group-option">
+              <label className="booking-checkbox">
+                <input
+                  type="checkbox"
+                  checked={schedulePickup}
+                  onChange={(event) => setSchedulePickup(event.target.checked)}
+                />
+                <span>Schedule the first-mile pickup in advance</span>
+              </label>
+              {schedulePickup && (
+                <label className="booking-checkbox booking-checkbox-select">
+                  <span>Pickup</span>
+                  <select
+                    value={leadMinutes}
+                    onChange={(event) => setLeadMinutes(parseInt(event.target.value, 10))}
+                  >
+                    <option value={15}>15 minutes before leave-by</option>
+                    <option value={30}>30 minutes before leave-by</option>
+                    <option value={45}>45 minutes before leave-by</option>
+                    <option value={60}>60 minutes before leave-by</option>
+                  </select>
+                </label>
+              )}
+              {schedulePickup && (
+                <p className="booking-meta" role="status">
+                  Demo confirmation: pickup scheduled for {scheduleTime || 'the selected time'} at{' '}
+                  {pickupPlace || 'the pickup address'}. No real vehicle is dispatched.
+                </p>
+              )}
+            </div>
+
+            <p className="booking-meta">
+              Pay local operators separately. Times are estimates and re-check against the live clock.
+              {externalEstimateTotal > 0 && ` Estimated external total ${fmtFare(externalEstimateTotal)}.`}
+            </p>
+          </section>
 
           {error && !dialogOpen && (
             <div className="status error" role="alert">

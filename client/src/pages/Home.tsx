@@ -3,11 +3,13 @@ import BrandStory from '../components/BrandStory';
 import FeatureHighlights from '../components/FeatureHighlights';
 import JourneyGallery from '../components/JourneyGallery';
 import PhotoCredits from '../components/PhotoCredits';
+import { useApp } from '../context/AppContext';
 import { getHistory } from '../utils/history';
 import { computeJourneyStats } from '../utils/engagement';
 
 export default function Home({ navigate }: { navigate: (to: string) => void }) {
-  const history = getHistory();
+  const { user } = useApp();
+  const history = getHistory(user);
   const stats = computeJourneyStats(history);
   const latest = history[0];
 

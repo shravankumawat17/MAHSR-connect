@@ -1,6 +1,15 @@
 import type { TripSnapshot } from '../types/api';
 
 export const HISTORY_STORAGE_KEY = 'mahsr_journey_history';
+export const SAMPLE_USER_EMAIL = 'aarav.mehta@gmail.com';
+
+export type HistoryOwner = { email?: string | null } | string | null | undefined;
+
+export function historyStorageKey(owner?: HistoryOwner): string {
+  const email = typeof owner === 'string' ? owner : owner?.email || '';
+  const id = email.trim().toLowerCase();
+  return id ? `${HISTORY_STORAGE_KEY}:${id}` : HISTORY_STORAGE_KEY;
+}
 
 export const STATION_NAMES: Record<string, string> = {
   M: 'Mumbai BKC',
@@ -48,9 +57,9 @@ export function normaliseStatus(status?: string): HistoryStatus {
   return 'upcoming';
 }
 
-export function getHistory(): JourneyHistoryEntry[] {
+export function getHistory(owner?: HistoryOwner): JourneyHistoryEntry[] {
   try {
-    const raw = localStorage.getItem(HISTORY_STORAGE_KEY);
+    const raw = localStorage.getItem(historyStorageKey(owner));
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
@@ -62,15 +71,18 @@ export function getHistory(): JourneyHistoryEntry[] {
   }
 }
 
-function writeHistory(entries: JourneyHistoryEntry[]): void {
+function writeHistory(owner: HistoryOwner, entries: JourneyHistoryEntry[]): void {
   try {
-    localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(entries.slice(0, 60)));
+    localStorage.setItem(historyStorageKey(owner), JSON.stringify(entries.slice(0, 60)));
   } catch {
     // ignore storage errors
   }
 }
 
-export function recordTripHistory(trip: TripSnapshot): JourneyHistoryEntry | null {
+export function recordTripHistory(
+  trip: TripSnapshot,
+  owner?: HistoryOwner
+): JourneyHistoryEntry | null {
   const legs = trip.legs || [];
   if (legs.length === 0) return null;
 
@@ -98,21 +110,32 @@ export function recordTripHistory(trip: TripSnapshot): JourneyHistoryEntry | nul
     recordedAt: Date.now(),
   };
 
-  const existing = getHistory().filter((item) => item.bookingId !== entry.bookingId);
-  writeHistory([entry, ...existing]);
+  const existing = getHistory(owner).filter((item) => item.bookingId !== entry.bookingId);
+  writeHistory(owner, [entry, ...existing]);
   return entry;
 }
 
-export function updateHistoryStatus(bookingId: string, status: string): void {
-  const next = getHistory().map((entry) =>
+export function updateHistoryStatus(
+  bookingId: string,
+  status: string,
+  owner?: HistoryOwner
+): void {
+  const next = getHistory(owner).map((entry) =>
     entry.bookingId === bookingId ? { ...entry, status: normaliseStatus(status) } : entry
   );
-  writeHistory(next);
+  writeHistory(owner, next);
 }
 
-export function clearHistory(): void {
+export function removeHistoryEntry(bookingId: string, owner?: HistoryOwner): void {
+  writeHistory(
+    owner,
+    getHistory(owner).filter((entry) => entry.bookingId !== bookingId)
+  );
+}
+
+export function clearHistory(owner?: HistoryOwner): void {
   try {
-    localStorage.removeItem(HISTORY_STORAGE_KEY);
+    localStorage.removeItem(historyStorageKey(owner));
   } catch {
     // ignore storage errors
   }

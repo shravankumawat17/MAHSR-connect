@@ -212,6 +212,9 @@ export default function RouteMap({
     (legs && legs.length > 0
       ? Array.from(new Set(legs.map((l) => l.serviceId))).join(' + ')
       : 'H1');
+  const hasLocalLeg = Boolean(legs?.some((leg) => leg.railType === 'regular'));
+  const hasBulletLeg = Boolean(legs?.some((leg) => leg.railType !== 'regular'));
+  const routeColor = hasBulletLeg ? '#1955bb' : '#0e7490';
   const transferIndex =
     legs?.findIndex((leg, index) => index > 0 && leg.serviceId !== legs[index - 1].serviceId) ?? -1;
   const transferLeg = legs?.[transferIndex];
@@ -377,16 +380,17 @@ export default function RouteMap({
     ).addTo(group);
 
     const activeLine = L.polyline(routeLatLngs, {
-      color: '#1955bb',
+      color: routeColor,
       weight: 5,
       opacity: 0.95,
+      dashArray: hasBulletLeg ? undefined : '10 6',
       lineCap: 'round',
       lineJoin: 'round',
     }).addTo(group);
 
     // Soft halo under the active line for depth.
     L.polyline(routeLatLngs, {
-      color: '#1955bb',
+      color: routeColor,
       weight: 13,
       opacity: 0.14,
       lineCap: 'round',
@@ -434,6 +438,8 @@ export default function RouteMap({
     effectiveArr,
     delayMinutes,
     resolvedTheme,
+    routeColor,
+    hasBulletLeg,
   ]);
 
   // Animated train marker.
@@ -577,6 +583,8 @@ export default function RouteMap({
         <span>Live corridor · Esri map</span>
         <span className="route-legend-items">
           <span className="corridor-legend-rail">Rail</span>
+          {hasBulletLeg && <span className="corridor-legend-bullet">Bullet train</span>}
+          {hasLocalLeg && <span className="corridor-legend-local">Local train</span>}
           <span className="corridor-legend-train">Sample train</span>
           {devicePos && <span className="corridor-legend-device">{devicePos.source}</span>}
         </span>

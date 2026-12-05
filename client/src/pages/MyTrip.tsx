@@ -3,6 +3,7 @@ import { useApp } from '../context/AppContext';
 import './travel.css';
 import Alerts from '../components/Alerts';
 import RouteMap from '../components/RouteMap';
+import { getBookingStops } from '../utils/pickup';
 import type { BookingLeg, Scenario } from '../types/api';
 
 const STOPS: Record<string, string> = {
@@ -115,12 +116,10 @@ export default function MyTrip({ id, navigate }: { id?: string; navigate: (to: s
   const resolvedTripId = useMemo(() => {
     if (id && id !== 'new') return id;
     if (activeTripId) return activeTripId;
-    try {
-      return sessionStorage.getItem('mahsr_booking_id');
-    } catch {
-      return null;
-    }
+    return null;
   }, [id, activeTripId]);
+
+  const pickupPlan = useMemo(() => getBookingStops(resolvedTripId), [resolvedTripId]);
 
   useEffect(() => {
     if (!resolvedTripId) {
@@ -347,7 +346,7 @@ export default function MyTrip({ id, navigate }: { id?: string; navigate: (to: s
 
   const routeLegsForMap = uniqueLegs.map((l) => ({
     serviceId: l.serviceId,
-    railType: l.serviceId.startsWith('R') ? ('regular' as const) : ('bullet' as const),
+    railType: /^[RL]/.test(l.serviceId) ? ('regular' as const) : ('bullet' as const),
     from: l.fromStation || l.from || 'BSR',
     to: l.toStation || l.to || 'ADI',
     dep: l.dep || '08:30',
@@ -451,6 +450,29 @@ export default function MyTrip({ id, navigate }: { id?: string; navigate: (to: s
                   : `${t('trip.platformZone', { platform, zone })} (${platform} · ${zone})`}
               </strong>
               . Old directions are no longer current.
+            </div>
+          )}
+
+          {/* Pickup and drop-off plan chosen at booking */}
+          {pickupPlan && (
+            <div className="travel-panel" style={{ marginBottom: 16 }} aria-labelledby="trip-stops-title">
+              <h2 id="trip-stops-title">Pickup and drop-off</h2>
+              <div className="breakdown" style={{ marginTop: 8 }}>
+                <div className="breakdown-row">
+                  <span>Pickup · to {STOPS[first?.fromStation || 'BSR'] || first?.fromStation}</span>
+                  <strong>{pickupPlan.pickup || 'Not set'}</strong>
+                </div>
+                <div className="breakdown-row">
+                  <span>Drop-off · from {STOPS[last?.toStation || 'ADI'] || last?.toStation}</span>
+                  <strong>{pickupPlan.dropoff || 'Not set'}</strong>
+                </div>
+                {pickupPlan.scheduleEnabled && pickupPlan.pickupTime && (
+                  <div className="breakdown-row" style={{ borderBottom: 'none' }}>
+                    <span>Scheduled pickup (demo)</span>
+                    <strong className="tabular">{pickupPlan.pickupTime}</strong>
+                  </div>
+                )}
+              </div>
             </div>
           )}
 

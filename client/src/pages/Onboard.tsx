@@ -225,7 +225,7 @@ export default function Onboard({ id, navigate }: { id: string; navigate: (to: s
 
   const routeLegsForMap = uniqueLegs.map((l) => ({
     serviceId: l.serviceId,
-    railType: l.serviceId.startsWith('R') ? ('regular' as const) : ('bullet' as const),
+    railType: /^[RL]/.test(l.serviceId) ? ('regular' as const) : ('bullet' as const),
     from: l.fromStation || l.from || 'BSR',
     to: l.toStation || l.to || 'ADI',
     dep: l.dep || firstDep,

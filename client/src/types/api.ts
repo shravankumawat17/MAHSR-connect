@@ -161,7 +161,8 @@ export interface FeederSummary {
 }
 
 export interface JourneyOption {
-  id: string;
+  id?: string;
+  journeyId?: string;
   legs: JourneyLeg[];
   dep: string;
   arr: string;
@@ -176,6 +177,30 @@ export interface JourneyOption {
   summary?: string;
   firstMile?: FeederSummary;
   lastMile?: FeederSummary;
+  firstMileOption?: {
+    mode?: string;
+    fare?: number;
+    leaveBy?: string;
+    arriveEntrance?: string;
+    boardingOpens?: string;
+    boardingCloses?: string;
+    walkMinutes?: number;
+    pickupMinutes?: number;
+    driveMinutes?: number;
+    bufferMinutes?: number;
+    reachable?: boolean;
+  };
+  lastMileOption?: {
+    mode?: string;
+    fare?: number;
+    homeArrival?: string;
+    readyAtBay?: string;
+    nextDeparture?: string | null;
+    rideMinutes?: number;
+    walkHomeMinutes?: number;
+    pickupMinutes?: number;
+    driveMinutes?: number;
+  };
   withinBudget?: boolean;
   budgetNote?: string;
 }
@@ -224,6 +249,10 @@ export interface HoldSeatSpec {
   coach: string;
   seat: string;
   classId?: string;
+  from?: string;
+  to?: string;
+  dep?: string;
+  arr?: string;
 }
 
 export interface HoldRequest {
@@ -233,6 +262,7 @@ export interface HoldRequest {
   ownerSession: string;
   ttlMinutes?: number;
   idempotencyKey?: string;
+  date?: string;
 }
 
 export interface HoldResponse {
@@ -401,8 +431,20 @@ export interface GuideRequest {
 export interface GuideResponse {
   answer: any;
   followups: string[];
+  followup?: string | null;
   spoken: string;
   provider?: string;
+  parsedFields?: {
+    from?: string;
+    to?: string;
+    date?: string;
+    mode?: string;
+    party?: number;
+    classId?: string;
+    budget?: number | null;
+    sort?: string;
+    stepFree?: boolean;
+  };
 }
 
 export interface DemoState {

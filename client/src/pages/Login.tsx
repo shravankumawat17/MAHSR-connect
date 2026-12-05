@@ -7,9 +7,9 @@ export interface LoginProps {
 }
 
 const PRESET_ACCOUNTS = [
-  { name: 'Aarav Mehta', email: 'aarav.mehta@gmail.com', note: 'Frequent corridor commuter · Step-free preference' },
-  { name: 'Priya Sharma', email: 'priya.sharma@gmail.com', note: 'Ladies quota · Surat–Ahmedabad' },
-  { name: 'Rohan Desai', email: 'rohan.desai@gmail.com', note: 'Mumbai BKC–Ahmedabad business traveller' },
+  { name: 'Aarav Mehta', email: 'aarav.mehta@gmail.com', note: 'Sample account · starts with one prebooked journey' },
+  { name: 'Priya Sharma', email: 'priya.sharma@gmail.com', note: 'Starts with an empty dashboard · Surat–Ahmedabad' },
+  { name: 'Rohan Desai', email: 'rohan.desai@gmail.com', note: 'Starts with an empty dashboard · business traveller' },
 ];
 
 export default function Login({ navigate }: LoginProps) {

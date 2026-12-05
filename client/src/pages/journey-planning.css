@@ -421,6 +421,12 @@
   border-color: var(--brand-blue);
 }
 
+.journey-service-type.is-local {
+  color: #0e7490;
+  border-color: #0e7490;
+  background: #e6f6f8;
+}
+
 .journey-option-selected {
   margin-inline-start: auto;
 }

@@ -216,21 +216,19 @@
       "stops": [
         { "station": "M", "arr": null, "dep": "09:40" },
         { "station": "SRT", "arr": "11:15", "dep": "11:18" },
-        { "station": "VDD", "arr": "11:55", "dep": "11:58" },
         { "station": "ADI", "arr": "12:40", "dep": null }
       ],
-      "segmentFares": [720, 320, 360]
+      "segmentFares": [720, 680]
     },
     {
       "id": "H6",
-      "name": "BKC–Vadodara Bullet",
+      "name": "BKC–Ahmedabad Bullet",
       "railType": "bullet",
       "stops": [
         { "station": "M", "arr": null, "dep": "08:00" },
-        { "station": "VDD", "arr": "10:20", "dep": "10:23" },
         { "station": "ADI", "arr": "11:10", "dep": null }
       ],
-      "segmentFares": [980, 340]
+      "segmentFares": [1320]
     },
     {
       "id": "R3",
@@ -245,16 +243,15 @@
     },
     {
       "id": "H7",
-      "name": "Sabarmati–BKC Bullet",
+      "name": "Ahmedabad–BKC Bullet",
       "railType": "bullet",
       "stops": [
         { "station": "ADI", "arr": null, "dep": "14:00" },
-        { "station": "VDD", "arr": "14:35", "dep": "14:38" },
         { "station": "SRT", "arr": "15:15", "dep": "15:18" },
         { "station": "BSR", "arr": "16:28", "dep": "16:30" },
         { "station": "M", "arr": "16:55", "dep": null }
       ],
-      "segmentFares": [360, 320, 500, 280]
+      "segmentFares": [680, 500, 280]
     },
     {
       "id": "H8",
@@ -262,10 +259,9 @@
       "railType": "bullet",
       "stops": [
         { "station": "ADI", "arr": null, "dep": "15:10" },
-        { "station": "VDD", "arr": "15:48", "dep": "15:50" },
         { "station": "SRT", "arr": "16:30", "dep": null }
       ],
-      "segmentFares": [340, 310]
+      "segmentFares": [650]
     },
     {
       "id": "H9",
@@ -277,6 +273,88 @@
         { "station": "M", "arr": "18:25", "dep": null }
       ],
       "segmentFares": [490, 270]
+    },
+    {
+      "id": "L1",
+      "name": "Konkan Foothills Local",
+      "railType": "regular",
+      "stops": [
+        { "station": "BSR", "arr": null, "dep": "08:50" },
+        { "station": "VAP", "arr": "09:20", "dep": "09:22" },
+        { "station": "BLM", "arr": "09:40", "dep": "09:42" },
+        { "station": "SRT", "arr": "10:00", "dep": null }
+      ],
+      "segmentFares": [170, 120, 130]
+    },
+    {
+      "id": "L2",
+      "name": "Tapti Valley Local",
+      "railType": "regular",
+      "stops": [
+        { "station": "SRT", "arr": null, "dep": "11:00" },
+        { "station": "BRC", "arr": "12:05", "dep": "12:08" },
+        { "station": "VDD", "arr": "13:18", "dep": "13:22" },
+        { "station": "AND", "arr": "14:00", "dep": "14:02" },
+        { "station": "ADI", "arr": "14:42", "dep": null }
+      ],
+      "segmentFares": [80, 80, 45, 45]
+    },
+    {
+      "id": "L4",
+      "name": "Mumbai Suburban Local",
+      "railType": "regular",
+      "stops": [
+        { "station": "M", "arr": null, "dep": "06:40" },
+        { "station": "THN", "arr": "07:05", "dep": "07:07" },
+        { "station": "VIR", "arr": "07:45", "dep": "07:47" },
+        { "station": "BSR", "arr": "08:25", "dep": null }
+      ],
+      "segmentFares": [25, 30, 35]
+    },
+    {
+      "id": "L5",
+      "name": "Sabarmati Local",
+      "railType": "regular",
+      "stops": [
+        { "station": "ADI", "arr": null, "dep": "12:00" },
+        { "station": "SBR", "arr": "12:12", "dep": null }
+      ],
+      "segmentFares": [15]
+    },
+    {
+      "id": "L6",
+      "name": "Gujarat Coast Local",
+      "railType": "regular",
+      "stops": [
+        { "station": "ADI", "arr": null, "dep": "13:00" },
+        { "station": "AND", "arr": "13:40", "dep": "13:42" },
+        { "station": "VDD", "arr": "14:20", "dep": "14:24" },
+        { "station": "BRC", "arr": "15:32", "dep": "15:35" },
+        { "station": "SRT", "arr": "16:40", "dep": null }
+      ],
+      "segmentFares": [40, 80, 70, 60]
+    },
+    {
+      "id": "L7",
+      "name": "Surat–Boisar Local",
+      "railType": "regular",
+      "stops": [
+        { "station": "SRT", "arr": null, "dep": "17:00" },
+        { "station": "BLM", "arr": "17:52", "dep": "17:54" },
+        { "station": "VAP", "arr": "18:32", "dep": "18:34" },
+        { "station": "BSR", "arr": "19:28", "dep": null }
+      ],
+      "segmentFares": [50, 35, 40]
+    },
+    {
+      "id": "L8",
+      "name": "Sabarmati Shuttle",
+      "railType": "regular",
+      "stops": [
+        { "station": "SBR", "arr": null, "dep": "12:30" },
+        { "station": "ADI", "arr": "12:42", "dep": null }
+      ],
+      "segmentFares": [15]
     }
   ],
   "defaultService": "H1",
@@ -604,9 +682,9 @@
     }
   },
   "startingThroughSeatsByDate": {
-    "2027-01-28": { "H1": 0, "H2": 4, "H3": 2, "R1": 6, "R2": 8, "H4": 7, "H5": 9, "H6": 6, "R3": 10, "H7": 12, "H8": 8, "H9": 10 },
-    "2027-01-29": { "H1": 8, "H2": 5, "H3": 3, "R1": 4, "R2": 12, "H4": 10, "H5": 11, "H6": 9, "R3": 10, "H7": 14, "H8": 9, "H9": 11 },
-    "2027-01-30": { "H1": 14, "H2": 9, "H3": 8, "R1": 6, "R2": 15, "H4": 12, "H5": 14, "H6": 11, "R3": 12, "H7": 16, "H8": 12, "H9": 14 }
+    "2027-01-28": { "H1": 0, "H2": 4, "H3": 2, "R1": 6, "R2": 8, "H4": 7, "H5": 9, "H6": 6, "R3": 10, "H7": 12, "H8": 8, "H9": 10, "L1": 24, "L2": 24, "L4": 20, "L5": 16, "L6": 20, "L7": 20, "L8": 16 },
+    "2027-01-29": { "H1": 8, "H2": 5, "H3": 3, "R1": 4, "R2": 12, "H4": 10, "H5": 11, "H6": 9, "R3": 10, "H7": 14, "H8": 9, "H9": 11, "L1": 26, "L2": 26, "L4": 22, "L5": 18, "L6": 22, "L7": 22, "L8": 18 },
+    "2027-01-30": { "H1": 14, "H2": 9, "H3": 8, "R1": 6, "R2": 15, "H4": 12, "H5": 14, "H6": 11, "R3": 12, "H7": 16, "H8": 12, "H9": 14, "L1": 28, "L2": 28, "L4": 24, "L5": 20, "L6": 24, "L7": 24, "L8": 20 }
   },
   "firstMile": {
     "from": "Sample home, Boisar",
