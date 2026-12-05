@@ -55,7 +55,7 @@ export default function Hero({ navigate }: HeroProps) {
 
       <div className="home-hero-visual animate-scale-in delay-200" aria-hidden="true">
         <div className="hero-photo-frame">
-          <img src="/art/boisar-platform.jpg" alt="" width="1400" height="788" />
+          <img src="/art/mahsr-hero-train.webp" alt="" width="1374" height="1145" />
           <span className="hero-photo-shine" />
         </div>
         <div className="hero-float-card hero-float-live">
