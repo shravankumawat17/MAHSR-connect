@@ -693,13 +693,19 @@
 }
 
 /* ---------- Responsive ---------- */
-@media (max-width: 1240px) {
+@media (max-width: 1560px) {
   .navbar-links .nav-link {
     padding: 8px 9px;
     font-size: 13px;
   }
-  .search-shortcut-label {
+  .search-shortcut-label,
+  .search-shortcut kbd {
     display: none;
+  }
+  .search-shortcut {
+    min-width: 38px;
+    justify-content: center;
+    padding: 6px 9px;
   }
 }
 
@@ -727,9 +733,6 @@
   }
   .avatar-trigger {
     padding: 4px;
-  }
-  .navbar-theme {
-    display: none;
   }
 }
 

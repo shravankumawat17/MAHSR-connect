@@ -88,6 +88,7 @@ export default function Ticket({ id, navigate }: { id: string; navigate: (to: st
     setTimeout(() => setToast(null), 4000);
   };
   const [verifying, setVerifying] = useState(false);
+  const [downloading, setDownloading] = useState(false);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState('');
 
@@ -261,6 +262,32 @@ export default function Ticket({ id, navigate }: { id: string; navigate: (to: st
               style={{ width: '100%', fontSize: 16 }}
             >
               Start my trip →
+            </button>
+
+            <button
+              type="button"
+              className="btn-outline"
+              disabled={downloading}
+              onClick={async () => {
+                setDownloading(true);
+                try {
+                  const { downloadTicketPdf } = await import('../utils/ticketPdf');
+                  downloadTicketPdf({
+                    trip,
+                    qrDataUrl: qr,
+                    legs: groupedLegs,
+                    totalFare: total,
+                  });
+                  showToast('Ticket downloaded as PDF', 'success');
+                } catch {
+                  showToast('Could not create the PDF. Please try again.', 'error');
+                } finally {
+                  setDownloading(false);
+                }
+              }}
+              style={{ width: '100%', marginTop: 8, fontSize: 15 }}
+            >
+              {downloading ? 'Preparing PDF…' : 'Download ticket as PDF'}
             </button>
           </div>
         </div>

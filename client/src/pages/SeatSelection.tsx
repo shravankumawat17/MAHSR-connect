@@ -1,5 +1,6 @@
 import "./booking.css";
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
+import CoachTrain3D from '../components/CoachTrain3D';
 import { useApp } from '../context/AppContext';
 import { api } from '../services/api';
 import type { CoachAvailability, SeatInfo, SeatsResponse } from '../types/api';
@@ -343,9 +344,25 @@ export default function SeatSelection({ navigate }: { navigate: (to: string) => 
     setActiveCoachByLeg((prev) => ({ ...prev, [activeLegIdx]: coach }));
   };
 
+  const [seatToast, setSeatToast] = useState<{ label: string; kind: 'add' | 'remove' } | null>(null);
+  const seatToastTimer = useRef<number | null>(null);
+  const announceSeat = (label: string, kind: 'add' | 'remove') => {
+    setSeatToast({ label, kind });
+    if (seatToastTimer.current) window.clearTimeout(seatToastTimer.current);
+    seatToastTimer.current = window.setTimeout(() => setSeatToast(null), 2200);
+  };
+  useEffect(
+    () => () => {
+      if (seatToastTimer.current) window.clearTimeout(seatToastTimer.current);
+    },
+    []
+  );
+
   const toggleSeat = (coach: string, label: string, free: boolean) => {
     if (!free) return;
     const full = `${coach}/${label}`;
+    const removing = party > 1 && (selectedByLeg[activeLegIdx] || []).includes(full);
+    announceSeat(label, removing ? 'remove' : 'add');
     setSelectedByLeg((prev) => {
       const existing = prev[activeLegIdx] || [];
       if (party === 1) {
@@ -532,30 +549,13 @@ export default function SeatSelection({ navigate }: { navigate: (to: string) => 
               <span>{availability.length} coaches · {currentClassId}</span>
             </div>
             {availability.length > 0 ? (
-              <>
-                <img className="booking-train-art" src="/art/train.png" alt="Illustrative four-car bullet train" />
-                <div className="booking-coaches" role="group" aria-label="Select coach">
-                  {availability.map((coach) => {
-                    const selectedCount = currentSelected.filter((seat) => seat.startsWith(`${coach.coach}/`)).length;
-                    const freeCount = coach.seats.filter((seat) => seat.free).length;
-                    return (
-                      <button
-                        key={coach.coach}
-                        type="button"
-                        className="booking-choice booking-coach"
-                        aria-pressed={coach.coach === activeCoach}
-                        aria-label={`Coach ${coach.coach}, ${freeCount} free${selectedCount > 0 ? `, ${selectedCount} selected` : ''}`}
-                        onClick={() => setCoachForLeg(coach.coach)}
-                        disabled={changingClass}
-                      >
-                        <strong>{coach.coach}</strong>
-                        <small>{freeCount} free</small>
-                        {selectedCount > 0 && <small>{selectedCount} picked</small>}
-                      </button>
-                    );
-                  })}
-                </div>
-              </>
+              <CoachTrain3D
+                coaches={availability}
+                activeCoach={activeCoach}
+                selectedSeats={currentSelected}
+                onSelect={setCoachForLeg}
+                disabled={changingClass}
+              />
             ) : (
               <p className="status warn">This class has no available coaches. Try another class.</p>
             )}
@@ -567,6 +567,21 @@ export default function SeatSelection({ navigate }: { navigate: (to: string) => 
                 <h2>Coach {activeCoach} seats</h2>
                 <span>{selectedInCoach} selected in this coach</span>
               </div>
+              {seatToast && (
+                <div
+                  key={`${seatToast.label}-${seatToast.kind}`}
+                  className={`seat-toast is-${seatToast.kind}`}
+                  role="status"
+                >
+                  <span className="seat-toast-icon" aria-hidden="true">
+                    {seatToast.kind === 'add' ? '✓' : '↺'}
+                  </span>
+                  <span>
+                    Seat <strong>{seatToast.label}</strong>{' '}
+                    {seatToast.kind === 'add' ? 'selected' : 'released'}
+                  </span>
+                </div>
+              )}
               {party > 1 && currentSelected.length === 0 && (
                 <div className="booking-group-option">
                   <p>{suggested ? 'A group of seats is available in the same row.' : 'Choose seats individually. No adjacent block is available.'}</p>

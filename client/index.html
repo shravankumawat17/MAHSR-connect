@@ -10,7 +10,7 @@
       // Apply the saved theme before paint to avoid a light/dark flash.
       (function () {
         try {
-          var mode = localStorage.getItem('mahsr_theme') || 'system';
+          var mode = localStorage.getItem('mahsr_theme') || 'light';
           var dark = mode === 'dark' ||
             (mode === 'system' && window.matchMedia &&
               window.matchMedia('(prefers-color-scheme: dark)').matches);

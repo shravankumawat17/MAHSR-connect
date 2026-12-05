@@ -2,6 +2,7 @@ import Hero from '../components/Hero';
 import BrandStory from '../components/BrandStory';
 import FeatureHighlights from '../components/FeatureHighlights';
 import JourneyGallery from '../components/JourneyGallery';
+import PhotoCredits from '../components/PhotoCredits';
 import { getHistory } from '../utils/history';
 import { computeJourneyStats } from '../utils/engagement';
 
@@ -40,6 +41,7 @@ export default function Home({ navigate }: { navigate: (to: string) => void }) {
       )}
 
       <JourneyGallery />
+      <PhotoCredits />
 
       <section className="home-final-cta" aria-labelledby="home-cta-title">
         <div className="home-final-cta-glow" aria-hidden="true" />

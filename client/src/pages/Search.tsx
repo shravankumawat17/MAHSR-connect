@@ -757,7 +757,7 @@ export default function Search({ navigate }: { navigate: (to: string) => void })
 
         <aside className="search-corridor" aria-labelledby="search-corridor-title">
           <figure>
-            <img src="/art/mahsr-corridor-editorial.webp" width="1280" height="853" alt={t('search.corridorImage')} />
+            <img src="/art/boisar-station.jpg" width="1400" height="1050" alt={t('search.corridorImage')} />
             <figcaption>{t('search.illustrative')}</figcaption>
           </figure>
           <div className="search-corridor-body">

@@ -85,6 +85,22 @@
   animation: floatY 5s ease-in-out infinite;
 }
 
+/* Route-change transition: a short depth lift so pages feel connected. */
+@keyframes pageIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.995);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.page-transition {
+  animation: pageIn 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 .delay-100 {
   animation-delay: 100ms !important;
 }
@@ -117,7 +133,8 @@
   .animate-slide-in-right,
   .animate-slide-down,
   .animate-scale-in,
-  .animate-float {
+  .animate-float,
+  .page-transition {
     animation: none !important;
     opacity: 1 !important;
     transform: none !important;

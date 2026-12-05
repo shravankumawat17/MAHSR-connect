@@ -97,7 +97,8 @@ function loadThemeMode(): ThemeMode {
   } catch {
     // ignore
   }
-  return 'system';
+  // The app opens in light mode by default; "system" remains available in Settings.
+  return 'light';
 }
 
 function systemPrefersDark(): boolean {
@@ -357,9 +358,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setThemeModeState(mode);
   }, []);
 
+  // The navbar exposes a single light/dark toggle. If Settings is set to
+  // "system", the first tap flips to the opposite of the resolved palette.
   const cycleTheme = useCallback(() => {
-    setThemeModeState((prev) => (prev === 'light' ? 'dark' : prev === 'dark' ? 'system' : 'light'));
-  }, []);
+    setThemeModeState((prev) =>
+      prev === 'light' ? 'dark' : prev === 'dark' ? 'light' : resolvedTheme === 'dark' ? 'light' : 'dark'
+    );
+  }, [resolvedTheme]);
 
   // Accessibility state (persisted in localStorage + applied to <html>)
   const [a11y, setA11y] = useState<A11yState>(() => loadA11yState());

@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
 import { useApp } from '../context/AppContext';
 import { translateStation } from '../i18n/translations';
 import type { JourneyLeg } from '../types/api';
@@ -18,32 +20,56 @@ export interface RouteMapProps {
   showDeviceOption?: boolean;
 }
 
+type LatLngTuple = [number, number];
+
+interface StationGeo {
+  code: string;
+  lat: number;
+  lng: number;
+}
+
 interface LandmarkOption {
   id: string;
   label: string;
-  x: number;
-  y: number;
+  lat: number;
+  lng: number;
 }
 
-const CORRIDOR_STOPS = [
-  { code: 'BSR', position: 0, textX: 200, textY: 253, align: 'start' },
-  { code: 'SRT', position: 0.5, textX: 267, textY: 153, align: 'start' },
-  { code: 'ADI', position: 1, textX: 283, textY: 46, align: 'end' },
-] as const;
-
-const RAIL_PATHS = [
-  'M182 248 Q198 179 248 147',
-  'M248 147 Q298 115 301 48',
+// Real coordinates for the Mumbai–Ahmedabad corridor, south to north.
+const CORRIDOR: StationGeo[] = [
+  { code: 'M', lat: 19.0655, lng: 72.868 },
+  { code: 'THN', lat: 19.186, lng: 72.975 },
+  { code: 'VIR', lat: 19.455, lng: 72.811 },
+  { code: 'BSR', lat: 19.802, lng: 72.746 },
+  { code: 'VAP', lat: 20.372, lng: 72.905 },
+  { code: 'BLM', lat: 20.77, lng: 72.96 },
+  { code: 'SRT', lat: 21.1702, lng: 72.8311 },
+  { code: 'BRC', lat: 21.705, lng: 72.995 },
+  { code: 'VDD', lat: 22.3072, lng: 73.1812 },
+  { code: 'AND', lat: 22.5645, lng: 72.9289 },
+  { code: 'ADI', lat: 23.0225, lng: 72.5714 },
+  { code: 'SBR', lat: 23.07, lng: 72.58 },
 ];
+
+const STATION_BY_CODE: Record<string, StationGeo> = Object.fromEntries(
+  CORRIDOR.map((station) => [station.code, station])
+);
 
 const LANDMARKS: LandmarkOption[] = [
-  { id: 'boisar-home', label: 'Sample home, Boisar', x: 118, y: 268 },
-  { id: 'boisar-east', label: 'Boisar East Entrance', x: 170, y: 248 },
-  { id: 'boisar-p1', label: 'Boisar Platform 1 · Zone D', x: 186, y: 242 },
-  { id: 'boisar-p2', label: 'Boisar Platform 2 · Zone B', x: 188, y: 236 },
-  { id: 'surat-conc', label: 'Surat Concourse', x: 248, y: 147 },
-  { id: 'ahm-exit', label: 'Ahmedabad Exit 2 · Bay B', x: 306, y: 52 },
+  { id: 'boisar-home', label: 'Sample home, Boisar', lat: 19.793, lng: 72.752 },
+  { id: 'boisar-east', label: 'Boisar East Entrance', lat: 19.8015, lng: 72.749 },
+  { id: 'boisar-p1', label: 'Boisar Platform 1 · Zone D', lat: 19.8022, lng: 72.7465 },
+  { id: 'boisar-p2', label: 'Boisar Platform 2 · Zone B', lat: 19.8025, lng: 72.7455 },
+  { id: 'surat-conc', label: 'Surat Concourse', lat: 21.1702, lng: 72.8311 },
+  { id: 'ahm-exit', label: 'Ahmedabad Exit 2 · Bay B', lat: 23.022, lng: 72.573 },
 ];
+
+const TILE_LIGHT =
+  'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}';
+const TILE_DARK =
+  'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}';
+const TILE_ATTRIBUTION =
+  'Tiles &copy; <a href="https://www.esri.com/" target="_blank" rel="noreferrer">Esri</a> — Esri, DeLorme, NAVTEQ';
 
 function toMinutes(hhmm: string): number {
   const m = /^(\d{1,2}):(\d{2})$/.exec(hhmm.trim());
@@ -59,22 +85,84 @@ function addMinutesToTime(hhmm: string, mins: number): string {
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
 }
 
-// Quadratic/piecewise curve points matching Boisar (182,248) -> Surat (248,147) -> Ahmedabad (301,48)
-function pointAlongCorridor(t: number): { x: number; y: number } {
-  const clamped = Math.max(0, Math.min(1, t));
-  if (clamped <= 0.5) {
-    const u = clamped * 2;
-    // Boisar (182,248) -> control (198,179) -> Surat (248,147)
-    const x = (1 - u) * (1 - u) * 182 + 2 * (1 - u) * u * 198 + u * u * 248;
-    const y = (1 - u) * (1 - u) * 248 + 2 * (1 - u) * u * 179 + u * u * 147;
-    return { x, y };
-  }
-  const u = (clamped - 0.5) * 2;
-  // Surat (248,147) -> control (298,115) -> Ahmedabad (301,48)
-  const x = (1 - u) * (1 - u) * 248 + 2 * (1 - u) * u * 298 + u * u * 301;
-  const y = (1 - u) * (1 - u) * 147 + 2 * (1 - u) * u * 115 + u * u * 48;
-  return { x, y };
+function distanceBetween(a: LatLngTuple, b: LatLngTuple): number {
+  const lat1 = (a[0] * Math.PI) / 180;
+  return Math.hypot(b[0] - a[0], (b[1] - a[1]) * Math.cos(lat1));
 }
+
+function fractionAtCoordinate(points: LatLngTuple[], lat: number, lng: number): number {
+  if (points.length < 2) return 0;
+  const cumulative: number[] = [0];
+  let total = 0;
+  for (let i = 1; i < points.length; i += 1) {
+    total += distanceBetween(points[i - 1], points[i]);
+    cumulative.push(total);
+  }
+  if (total === 0) return 0;
+  let bestIndex = 0;
+  let bestDelta = Infinity;
+  points.forEach((point, index) => {
+    const delta = Math.abs(point[0] - lat) + Math.abs(point[1] - lng);
+    if (delta < bestDelta) {
+      bestDelta = delta;
+      bestIndex = index;
+    }
+  });
+  return cumulative[bestIndex] / total;
+}
+
+function pointAlongRoute(points: LatLngTuple[], t: number): LatLngTuple {
+  const clamped = Math.max(0, Math.min(1, t));
+  if (points.length === 0) return [21.2, 72.9];
+  if (points.length === 1) return points[0];
+
+  const segmentLengths: number[] = [];
+  let total = 0;
+  for (let i = 1; i < points.length; i += 1) {
+    const lat1 = (points[i - 1][0] * Math.PI) / 180;
+    const dLat = points[i][0] - points[i - 1][0];
+    const dLng = (points[i][1] - points[i - 1][1]) * Math.cos(lat1);
+    const distance = Math.hypot(dLat, dLng);
+    segmentLengths.push(distance);
+    total += distance;
+  }
+
+  let remaining = clamped * total;
+  for (let i = 0; i < segmentLengths.length; i += 1) {
+    const segment = segmentLengths[i];
+    if (remaining <= segment || i === segmentLengths.length - 1) {
+      const fraction = segment === 0 ? 0 : Math.min(1, remaining / segment);
+      return [
+        points[i][0] + (points[i + 1][0] - points[i][0]) * fraction,
+        points[i][1] + (points[i + 1][1] - points[i][1]) * fraction,
+      ];
+    }
+    remaining -= segment;
+  }
+  return points[points.length - 1];
+}
+
+function stationIcon(className: string, label: string) {
+  return L.divIcon({
+    className: 'rm-marker-wrap',
+    html: `<span class="rm-marker ${className}" role="img" aria-label="${label}"></span>`,
+    iconSize: [22, 22],
+    iconAnchor: [11, 11],
+  });
+}
+
+const TRAIN_ICON_HTML = `
+  <span class="rm-train-pulse"></span>
+  <span class="rm-train-core">
+    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <rect x="4" y="3" width="16" height="14" rx="4" />
+      <path d="M4 10h16M8 21l2-4M16 21l-2-4" />
+      <circle cx="8.5" cy="13.5" r="1" fill="currentColor" />
+      <circle cx="15.5" cy="13.5" r="1" fill="currentColor" />
+    </svg>
+  </span>`;
+
+const DEVICE_ICON_HTML = `<span class="rm-device-pulse"></span><span class="rm-device-dot"></span>`;
 
 export default function RouteMap({
   legs,
@@ -90,17 +178,26 @@ export default function RouteMap({
   interactive = true,
   showDeviceOption = true,
 }: RouteMapProps) {
-  const { clock, demoState, lang, scenario } = useApp();
+  const { clock, demoState, lang, scenario, resolvedTheme } = useApp();
   const delayMinutes = propDelay ?? demoState.delayMinutes ?? 0;
 
-  const origin = CORRIDOR_STOPS.find((stop) => stop.code === legs?.[0]?.from) ?? CORRIDOR_STOPS[0];
-  const destination = CORRIDOR_STOPS.find((stop) => stop.code === legs?.[legs.length - 1]?.to) ?? CORRIDOR_STOPS[2];
-  const fromName = translateStation(lang, origin.code);
-  const toName = translateStation(lang, destination.code);
+  const originCode = legs?.[0]?.from && STATION_BY_CODE[legs[0].from] ? legs[0].from : 'BSR';
+  const destinationCode =
+    legs && legs.length > 0 && STATION_BY_CODE[legs[legs.length - 1].to]
+      ? legs[legs.length - 1].to
+      : 'ADI';
+
+  const fromName = translateStation(lang, originCode);
+  const toName = translateStation(lang, destinationCode);
   const suratName = translateStation(lang, 'SRT');
-  const routeStart = Math.min(origin.position, destination.position);
-  const routeEnd = Math.max(origin.position, destination.position);
-  const viaSurat = routeStart === 0 && routeEnd === 1;
+
+  const originIndex = CORRIDOR.findIndex((station) => station.code === originCode);
+  const destinationIndex = CORRIDOR.findIndex((station) => station.code === destinationCode);
+  const suratIndex = CORRIDOR.findIndex((station) => station.code === 'SRT');
+  const viaSurat =
+    (originIndex < suratIndex && suratIndex < destinationIndex) ||
+    (destinationIndex < suratIndex && suratIndex < originIndex);
+
   const scheduledSurat = scenario?.services
     .find((service) => service.id === legs?.[0]?.serviceId)?.stops
     .find((stop) => stop.station === 'SRT');
@@ -115,7 +212,8 @@ export default function RouteMap({
     (legs && legs.length > 0
       ? Array.from(new Set(legs.map((l) => l.serviceId))).join(' + ')
       : 'H1');
-  const transferIndex = legs?.findIndex((leg, index) => index > 0 && leg.serviceId !== legs[index - 1].serviceId) ?? -1;
+  const transferIndex =
+    legs?.findIndex((leg, index) => index > 0 && leg.serviceId !== legs[index - 1].serviceId) ?? -1;
   const transferLeg = legs?.[transferIndex];
   const computedTransfer =
     transferLabel ||
@@ -135,6 +233,20 @@ export default function RouteMap({
     return (nowM - depM) / Math.max(1, arrM - depM);
   }, [propProgress, clock, effectiveDep, effectiveArr, delayMinutes]);
 
+  // Route geometry follows the real corridor, ordered from origin to destination.
+  const routeLatLngs = useMemo<LatLngTuple[]>(() => {
+    const start = Math.min(originIndex, destinationIndex);
+    const end = Math.max(originIndex, destinationIndex);
+    const slice = CORRIDOR.slice(start, end + 1).map((station) => [station.lat, station.lng] as LatLngTuple);
+    return originIndex <= destinationIndex ? slice : [...slice].reverse();
+  }, [originIndex, destinationIndex]);
+
+  // Where Surat actually sits along this route (not always the midpoint).
+  const suratProgress = useMemo(() => {
+    if (!viaSurat) return 0.5;
+    return fractionAtCoordinate(routeLatLngs, STATION_BY_CODE.SRT.lat, STATION_BY_CODE.SRT.lng);
+  }, [routeLatLngs, viaSurat]);
+
   const [manualProgress, setManualProgress] = useState<number | null>(null);
   const [playing, setPlaying] = useState(false);
 
@@ -151,40 +263,240 @@ export default function RouteMap({
           setPlaying(false);
           return 1;
         }
-        // Pause briefly at Surat (0.5)
-        if (viaSurat && curr < 0.5 && curr + 0.04 >= 0.5) {
+        // Pause briefly at Surat.
+        if (viaSurat && curr < suratProgress && curr + 0.04 >= suratProgress) {
           setPlaying(false);
-          return 0.5;
+          return suratProgress;
         }
         return Math.min(1, curr + 0.04);
       });
     }, 180);
     return () => clearInterval(id);
-  }, [playing, clockProgress, viaSurat]);
+  }, [playing, clockProgress, viaSurat, suratProgress]);
 
   const activeProgress = manualProgress ?? clockProgress;
-  const trainPos = pointAlongCorridor(origin.position + activeProgress * (destination.position - origin.position));
-  const beforeSurat = viaSurat && activeProgress < 0.5;
-  const afterSurat = viaSurat && activeProgress > 0.5;
+
+  const trainLatLng = useMemo(
+    () => pointAlongRoute(routeLatLngs, activeProgress),
+    [routeLatLngs, activeProgress]
+  );
+
+  const beforeSurat = viaSurat && activeProgress < suratProgress - 0.001;
+  const afterSurat = viaSurat && activeProgress > suratProgress + 0.001;
+  const atSurat = viaSurat && !beforeSurat && !afterSurat && activeProgress > 0 && activeProgress < 1;
   const currentSection =
-    activeProgress === 0 ? `At ${fromName} (pre-departure)`
-      : activeProgress === 1 ? `Arrived at ${toName}`
-      : viaSurat && activeProgress === 0.5 ? `Stopped at ${suratName}`
-      : `${afterSurat ? suratName : fromName} → ${beforeSurat ? suratName : toName}`;
+    activeProgress === 0
+      ? `At ${fromName} (pre-departure)`
+      : activeProgress === 1
+        ? `Arrived at ${toName}`
+        : atSurat
+          ? `Stopped at ${suratName}`
+          : `${afterSurat ? suratName : fromName} → ${beforeSurat ? suratName : toName}`;
 
   const nextStopLabel = beforeSurat ? suratName : toName;
   const nextStopEta = addMinutesToTime(beforeSurat ? intermediateTime : effectiveArr, delayMinutes);
 
-  // Device position (ONLY on explicit user request, with landmark fallback)
+  // ---------- Leaflet map ----------
+  const mapEl = useRef<HTMLDivElement | null>(null);
+  const mapRef = useRef<L.Map | null>(null);
+  const routeLayerRef = useRef<L.LayerGroup | null>(null);
+  const trainMarkerRef = useRef<L.Marker | null>(null);
+  const deviceMarkerRef = useRef<L.Marker | null>(null);
+  const [tileError, setTileError] = useState(false);
+
+  // Create the map once.
+  useEffect(() => {
+    const el = mapEl.current;
+    if (!el) return;
+    const map = L.map(el, {
+      zoomControl: true,
+      scrollWheelZoom: false,
+      attributionControl: true,
+      keyboard: false,
+      worldCopyJump: true,
+    }).setView([21.2, 72.9], 7);
+    map.attributionControl.setPrefix(false);
+    mapRef.current = map;
+
+    const resize = () => map.invalidateSize();
+    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(resize) : null;
+    observer?.observe(el);
+    window.addEventListener('resize', resize);
+    const timer = window.setTimeout(resize, 140);
+
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('resize', resize);
+      observer?.disconnect();
+      map.remove();
+      mapRef.current = null;
+      routeLayerRef.current = null;
+      trainMarkerRef.current = null;
+      deviceMarkerRef.current = null;
+    };
+  }, []);
+
+  // Base tiles follow the app theme.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    const layer = L.tileLayer(resolvedTheme === 'dark' ? TILE_DARK : TILE_LIGHT, {
+      attribution: TILE_ATTRIBUTION,
+      maxZoom: 19,
+    }).addTo(map);
+    let errors = 0;
+    layer.on('tileerror', () => {
+      errors += 1;
+      if (errors >= 3) setTileError(true);
+    });
+    layer.on('tileload', () => setTileError(false));
+    return () => {
+      layer.remove();
+    };
+  }, [resolvedTheme]);
+
+  // Route line + station markers.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+
+    if (routeLayerRef.current) {
+      routeLayerRef.current.remove();
+    }
+    const group = L.layerGroup().addTo(map);
+
+    L.polyline(
+      CORRIDOR.map((station) => [station.lat, station.lng] as LatLngTuple),
+      {
+        color: resolvedTheme === 'dark' ? '#7f93b4' : '#94a6bf',
+        weight: 3,
+        opacity: 0.55,
+        dashArray: '2 7',
+        lineCap: 'round',
+      }
+    ).addTo(group);
+
+    const activeLine = L.polyline(routeLatLngs, {
+      color: '#1955bb',
+      weight: 5,
+      opacity: 0.95,
+      lineCap: 'round',
+      lineJoin: 'round',
+    }).addTo(group);
+
+    // Soft halo under the active line for depth.
+    L.polyline(routeLatLngs, {
+      color: '#1955bb',
+      weight: 13,
+      opacity: 0.14,
+      lineCap: 'round',
+    }).addTo(group);
+
+    const start = Math.min(originIndex, destinationIndex);
+    const end = Math.max(originIndex, destinationIndex);
+    CORRIDOR.slice(start, end + 1).forEach((station) => {
+      const isOrigin = station.code === originCode;
+      const isDestination = station.code === destinationCode;
+      const name = translateStation(lang, station.code);
+      const time = isOrigin ? effectiveDep : isDestination ? addMinutesToTime(effectiveArr, delayMinutes) : '';
+      const marker = L.marker([station.lat, station.lng], {
+        icon: stationIcon(
+          isOrigin || isDestination ? 'is-endpoint' : 'is-stop',
+          `${name}${time ? `, ${time}` : ''}`
+        ),
+        zIndexOffset: isOrigin || isDestination ? 500 : 100,
+        keyboard: false,
+      }).addTo(group);
+      marker.bindPopup(
+        `<div class="rm-popup"><strong>${name}</strong>${
+          time ? `<span class="rm-popup-time">${time}</span>` : '<span class="rm-popup-time">Corridor station</span>'
+        }${isOrigin ? '<small>Boarding</small>' : isDestination ? '<small>Destination</small>' : ''}</div>`,
+        { closeButton: false, offset: [0, -4] }
+      );
+    });
+
+    if (routeLatLngs.length > 1) {
+      map.fitBounds(activeLine.getBounds(), { padding: [34, 34], maxZoom: 9, animate: false });
+    }
+
+    routeLayerRef.current = group;
+    return () => {
+      group.remove();
+    };
+  }, [
+    routeLatLngs,
+    originIndex,
+    destinationIndex,
+    originCode,
+    destinationCode,
+    lang,
+    effectiveDep,
+    effectiveArr,
+    delayMinutes,
+    resolvedTheme,
+  ]);
+
+  // Animated train marker.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (trainMarkerRef.current) trainMarkerRef.current.remove();
+    const marker = L.marker(trainLatLng, {
+      icon: L.divIcon({
+        className: 'rm-train-wrap',
+        html: TRAIN_ICON_HTML,
+        iconSize: [38, 38],
+        iconAnchor: [19, 19],
+      }),
+      zIndexOffset: 900,
+      interactive: false,
+      keyboard: false,
+    }).addTo(map);
+    trainMarkerRef.current = marker;
+    return () => {
+      marker.remove();
+      trainMarkerRef.current = null;
+    };
+  }, [trainLatLng]);
+
+  // Device position (ONLY on explicit user request, with landmark fallback).
   const [devicePos, setDevicePos] = useState<{
-    x: number;
-    y: number;
+    lat: number;
+    lng: number;
     source: string;
     timestamp: string;
     label: string;
   } | null>(null);
   const [deviceError, setDeviceError] = useState('');
   const [selectedLandmarkId, setSelectedLandmarkId] = useState('boisar-east');
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (deviceMarkerRef.current) {
+      deviceMarkerRef.current.remove();
+      deviceMarkerRef.current = null;
+    }
+    if (!devicePos) return;
+    const marker = L.marker([devicePos.lat, devicePos.lng], {
+      icon: L.divIcon({
+        className: 'rm-device-wrap',
+        html: DEVICE_ICON_HTML,
+        iconSize: [30, 30],
+        iconAnchor: [15, 15],
+      }),
+      zIndexOffset: 700,
+      keyboard: false,
+    }).addTo(map);
+    marker.bindPopup(`<div class="rm-popup"><strong>${devicePos.label}</strong><span class="rm-popup-time">${devicePos.source}</span></div>`, {
+      closeButton: false,
+    });
+    deviceMarkerRef.current = marker;
+    return () => {
+      marker.remove();
+      deviceMarkerRef.current = null;
+    };
+  }, [devicePos]);
 
   const requestDeviceLocation = () => {
     setDeviceError('');
@@ -197,9 +509,9 @@ export default function RouteMap({
       () => {
         const lm = LANDMARKS.find((l) => l.id === selectedLandmarkId) || LANDMARKS[1];
         setDevicePos({
-          x: lm.x,
-          y: lm.y,
-          source: 'Device GPS (mapped to corridor)',
+          lat: lm.lat,
+          lng: lm.lng,
+          source: 'Device GPS · snapped to corridor',
           timestamp: nowTime,
           label: lm.label,
         });
@@ -217,8 +529,8 @@ export default function RouteMap({
     if (!lm) return;
     const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
     setDevicePos({
-      x: lm.x,
-      y: lm.y,
+      lat: lm.lat,
+      lng: lm.lng,
       source: 'Selected landmark',
       timestamp: nowTime,
       label: lm.label,
@@ -243,101 +555,28 @@ export default function RouteMap({
         </div>
       </div>
 
-      <svg
-        className="map"
-        role="img"
-        aria-label={`Schematic corridor map from ${fromName} at ${effectiveDep} to ${toName} at ${dispArr}`}
-        viewBox="0 0 470 306"
-      >
-        {/* Schematic land/sea background */}
-        <path className="corridor-water" d="M0 40Q130 60 140 140T199 306H0Z" />
-        <path
-          className="corridor-land"
-          d="M280 0L470 0V180Q400 115 395 67Z M235 306Q330 211 470 221V306Z"
+      <div className="route-map-frame">
+        <div
+          ref={mapEl}
+          className="route-map-live"
+          role="application"
+          aria-label={`Live corridor map from ${fromName} at ${effectiveDep} to ${toName} at ${dispArr}`}
         />
-        <g className="corridor-outline" strokeWidth="4">
-          <path d="M61 0L246 180L465 95M248 306L410 0M460 269L188 38L100 0M152 118L375 96L470 18" />
-        </g>
-
-        {origin.code === 'BSR' && (
-          <g className="corridor-feeder">
-            <path d="M118 268 Q150 260 182 248" />
-            <circle cx="118" cy="268" r="5" />
-            <text x="118" y="290" textAnchor="middle">Sample home</text>
-          </g>
+        <span className="route-map-live-badge" aria-hidden="true">
+          <span className="route-map-live-dot" />
+          Live map
+        </span>
+        {tileError && (
+          <p className="route-map-tile-note" role="status">
+            Map tiles are offline right now — the accessible itinerary below still has every stop.
+          </p>
         )}
-        {destination.code === 'ADI' && (
-          <g className="corridor-feeder">
-            <path d="M301 48 Q340 44 378 36" />
-            <circle cx="378" cy="36" r="5" />
-            <text x="388" y="40">Exit 2 · Bay B</text>
-          </g>
-        )}
-
-        {RAIL_PATHS.map((path, index) => (
-          <path
-            key={path}
-            d={path}
-            className={routeStart <= index / 2 && routeEnd >= (index + 1) / 2 ? 'corridor-rail-active' : 'corridor-rail-context'}
-          />
-        ))}
-
-        {CORRIDOR_STOPS.map((stop) => {
-          const { x, y } = pointAlongCorridor(stop.position);
-          const time = stop === origin ? effectiveDep : stop === destination ? dispArr : viaSurat ? dispSurat : '';
-          return (
-            <g key={stop.code}>
-              <circle
-                cx={x}
-                cy={y}
-                r="7"
-                className={time ? 'corridor-stop-active' : 'corridor-stop-context'}
-              />
-              <text className="corridor-station-label" x={stop.textX} y={stop.textY} textAnchor={stop.align}>
-                {translateStation(lang, stop.code)}{time && ` · ${time}`}
-              </text>
-            </g>
-          );
-        })}
-
-        {/* Simulated sample train marker */}
-        <g className="route-train-marker">
-          <circle cx={trainPos.x} cy={trainPos.y} r="16" className="route-train-halo" opacity="0.22" />
-          <circle
-            cx={trainPos.x}
-            cy={trainPos.y}
-            r="8"
-            fill="var(--warning)"
-            stroke="var(--ink)"
-            strokeWidth="3"
-          />
-        </g>
-
-        {/* Optional device position blue dot (only when explicitly requested) */}
-        {devicePos && (
-          <g>
-            <circle cx={devicePos.x} cy={devicePos.y} r="14" fill="var(--secondary)" opacity="0.22" />
-            <circle
-              cx={devicePos.x}
-              cy={devicePos.y}
-              r="7"
-              fill="var(--secondary)"
-              stroke="var(--panel)"
-              strokeWidth="2.5"
-            />
-          </g>
-        )}
-
-        <text x="16" y="236" fill="var(--text-muted)" fontSize="14">
-          Arabian Sea
-        </text>
-      </svg>
+      </div>
 
       <div className="route-legend">
-        <span>Illustrative corridor · Not to scale</span>
+        <span>Live corridor · Esri map</span>
         <span className="route-legend-items">
           <span className="corridor-legend-rail">Rail</span>
-          <span className="corridor-legend-feeder">First/last mile</span>
           <span className="corridor-legend-train">Sample train</span>
           {devicePos && <span className="corridor-legend-device">{devicePos.source}</span>}
         </span>

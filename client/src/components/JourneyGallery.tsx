@@ -2,25 +2,29 @@ import { useReveal } from '../hooks/useReveal';
 
 const GALLERY = [
   {
-    src: '/art/interior.png',
-    title: 'Inside the quiet coach',
-    caption: '2×2 seating, luggage that fits, and a window built for the Western Ghats.',
+    src: '/art/boisar-platform.jpg',
+    title: 'Boisar, southbound',
+    caption: 'The platform view from the foot overbridge, looking down the line.',
+    credit: 'Historical Trains · CC0',
     span: 'wide',
   },
   {
-    src: '/art/concourse.png',
-    title: 'The concourse',
-    caption: 'Clear sightlines from ticket gate to platform.',
+    src: '/art/boisar-station.jpg',
+    title: 'Boisar station',
+    caption: 'Where the demo journey starts, on the Western line.',
+    credit: 'Superfast1111 · CC BY-SA 3.0',
   },
   {
-    src: '/art/corridor.png',
-    title: 'The corridor',
-    caption: 'A single spine linking twelve stations.',
+    src: '/art/ahmedabad-skyline.jpg',
+    title: 'Ahmedabad skyline',
+    caption: 'The Inner Ring Road rises toward the corridor’s northern terminus.',
+    credit: 'Kushagra140 · CC BY-SA 4.0',
   },
   {
-    src: '/art/train.png',
-    title: 'The train',
-    caption: 'Bullet service, ready at the platform.',
+    src: '/art/ahmedabad-kankaria.jpg',
+    title: 'Kankaria Lake',
+    caption: 'Ahmedabad’s waterfront, a short hop from the old city.',
+    credit: 'Abhiman Singh · Public domain',
     span: 'wide',
   },
 ];
@@ -32,8 +36,8 @@ export default function JourneyGallery() {
     <section ref={ref} className={`home-gallery${visible ? ' is-visible' : ''}`} aria-labelledby="home-gallery-title">
       <header className="home-section-head">
         <span className="eyebrow">A look around</span>
-        <h2 id="home-gallery-title">From the concourse to your seat.</h2>
-        <p>Editorial views of the journey this demo is modelling.</p>
+        <h2 id="home-gallery-title">Boisar to Ahmedabad, for real.</h2>
+        <p>Photographs of the two ends of the corridor this demo is modelling.</p>
       </header>
 
       <div className="gallery-grid">
@@ -51,6 +55,7 @@ export default function JourneyGallery() {
             <figcaption>
               <strong>{item.title}</strong>
               <span>{item.caption}</span>
+              <small className="gallery-credit">{item.credit}</small>
             </figcaption>
           </figure>
         ))}

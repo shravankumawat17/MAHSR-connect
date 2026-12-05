@@ -1,10 +1,13 @@
 import { useApp } from '../context/AppContext';
-import { themeModeLabel } from '../utils/theme';
 
+/**
+ * Single navbar control: flips between the light and dark palettes.
+ * The full light / dark / system choice still lives in Settings.
+ */
 export default function ThemeToggle({ showLabel = false }: { showLabel?: boolean }) {
-  const { themeMode, resolvedTheme, cycleTheme } = useApp();
-
-  const label = `Theme: ${themeModeLabel(themeMode)}${themeMode === 'system' ? ` (${resolvedTheme})` : ''}. Click to change.`;
+  const { resolvedTheme, cycleTheme } = useApp();
+  const nextLabel = resolvedTheme === 'dark' ? 'light' : 'dark';
+  const label = `Switch to ${nextLabel} mode`;
 
   return (
     <button
@@ -15,12 +18,7 @@ export default function ThemeToggle({ showLabel = false }: { showLabel?: boolean
       title={label}
     >
       <span className="theme-toggle-icon" aria-hidden="true">
-        {themeMode === 'system' ? (
-          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
-            <rect x="2.5" y="4" width="19" height="13" rx="2" />
-            <path d="M8 21h8M12 17v4" />
-          </svg>
-        ) : resolvedTheme === 'dark' ? (
+        {resolvedTheme === 'dark' ? (
           <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
             <path d="M20.5 14.2A8.5 8.5 0 1 1 9.8 3.5a7 7 0 0 0 10.7 10.7Z" />
           </svg>
@@ -31,7 +29,7 @@ export default function ThemeToggle({ showLabel = false }: { showLabel?: boolean
           </svg>
         )}
       </span>
-      {showLabel && <span className="theme-toggle-label">{themeModeLabel(themeMode)}</span>}
+      {showLabel && <span className="theme-toggle-label">{resolvedTheme === 'dark' ? 'Dark' : 'Light'}</span>}
     </button>
   );
 }

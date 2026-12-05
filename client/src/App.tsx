@@ -221,6 +221,9 @@ export default function App() {
     { path: '/ticket', label: t('booking.ticket') },
   ];
   const bookingStep = bookingSteps.findIndex(({ path }) => pathname === path || pathname.startsWith(path + '/'));
+  const pageKey = `${pathname}${
+    pathname === '/results' || pathname === '/search' ? search : ''
+  }`;
 
   const handleVoiceToggle = () => {
     if (!ttsSupported) {
@@ -281,7 +284,9 @@ export default function App() {
             ))}
           </ol>
         )}
-        <Component key={pathname === '/results' || pathname === '/search' ? search : undefined} {...params} navigate={navigate} />
+        <div key={pageKey} className="page-transition">
+          <Component {...params} navigate={navigate} />
+        </div>
       </main>
 
       <nav className="mobile-bottom-nav" aria-label="Mobile navigation">

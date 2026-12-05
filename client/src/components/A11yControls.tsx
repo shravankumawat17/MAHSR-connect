@@ -1,8 +1,11 @@
 import { useApp } from '../context/AppContext';
 
+/**
+ * Compact navbar accessibility controls. Text size was removed from the
+ * navbar and now lives in Settings → Appearance so the header stays quiet.
+ */
 export default function A11yControls() {
-  const { a11y, toggleHighContrast, cycleFontScale, toggleStepFree } = useApp();
-  const fontLabel = a11y.fontScale === 'normal' ? 'A' : a11y.fontScale === 'large' ? 'A+' : 'A++';
+  const { a11y, toggleHighContrast, toggleStepFree } = useApp();
 
   return (
     <div className="a11y-toggle" role="group" aria-label="Accessibility controls">
@@ -19,16 +22,6 @@ export default function A11yControls() {
           <path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor" />
         </svg>
         <span className="a11y-btn-label">Contrast</span>
-      </button>
-      <button
-        type="button"
-        className="a11y-btn"
-        aria-pressed={a11y.fontScale !== 'normal'}
-        onClick={cycleFontScale}
-        title={`Font size: ${a11y.fontScale} (click to cycle)`}
-        aria-label={`Font size ${a11y.fontScale}, cycle`}
-      >
-        <span>{fontLabel}</span>
       </button>
       <button
         type="button"

@@ -561,8 +561,8 @@ export default function StationBoarding({
                   }}
                 >
                   <img
-                    src="/art/concourse.png"
-                    alt="Illustrative station concourse with lift and stairs"
+                    src="/art/boisar-station.jpg"
+                    alt="Boisar station entrance and platforms"
                     onError={() => setImgError(true)}
                     style={{
                       width: 112,

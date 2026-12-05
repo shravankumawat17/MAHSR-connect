@@ -269,6 +269,13 @@
 .booking-choice:hover:not(:disabled) {
   border-color: var(--brand-blue);
   background: var(--brand-blue-soft);
+  transform: translateY(-2px);
+  box-shadow: 0 14px 26px -20px rgba(16, 35, 63, 0.55);
+}
+
+.booking-choice {
+  transition: border-color 160ms ease, background-color 160ms ease, transform 200ms ease,
+    box-shadow 200ms ease;
 }
 
 .booking-choice:active:not(:disabled),
@@ -893,5 +900,458 @@ html.high-contrast .booking-seat[aria-pressed="true"] {
 
   .booking-account .booking-account-action {
     grid-column: 2;
+  }
+}
+
+/* ---------- 3D coach selector ---------- */
+.coach3d {
+  --car-h: 88px;
+  --car-d: 26px;
+  margin: 2px 0 6px;
+}
+
+.coach3d-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-bottom: 10px;
+}
+
+.coach3d-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--brand-blue-soft);
+  color: var(--brand-blue);
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.coach3d-badge-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--brand-blue);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand-blue) 18%, transparent);
+  animation: coach3dBlink 2.2s ease-in-out infinite;
+}
+
+.coach3d-hint {
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.coach3d-reset {
+  margin-left: auto;
+  padding: 5px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 160ms ease, color 160ms ease, background-color 160ms ease;
+}
+
+.coach3d-reset:hover {
+  border-color: var(--brand-blue);
+  color: var(--brand-blue);
+  background: var(--brand-blue-soft);
+}
+
+.coach3d-stage {
+  position: relative;
+  display: grid;
+  place-items: end center;
+  height: 232px;
+  padding: 0 14px 46px;
+  border-radius: 18px;
+  border: 1px solid var(--border);
+  background:
+    radial-gradient(120% 90% at 50% 6%, color-mix(in srgb, var(--brand-blue) 10%, transparent), transparent 62%),
+    linear-gradient(180deg, var(--bg), var(--panel));
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+  perspective: 900px;
+  perspective-origin: 50% 34%;
+}
+
+.coach3d-stage.is-dragging {
+  cursor: grabbing;
+}
+
+.coach3d-shadow {
+  position: absolute;
+  left: 10%;
+  right: 10%;
+  bottom: 26px;
+  height: 34px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(16, 35, 63, 0.3), transparent 68%);
+  filter: blur(7px);
+  pointer-events: none;
+}
+
+.coach3d-track {
+  position: absolute;
+  left: 5%;
+  right: 5%;
+  bottom: 30px;
+  height: 16px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+.coach3d-track span {
+  display: block;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, transparent, #7f93b4 12%, #7f93b4 88%, transparent);
+}
+
+.coach3d-scene {
+  position: relative;
+  width: 100%;
+  max-width: 580px;
+  transform-style: preserve-3d;
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.coach3d-stage.is-dragging .coach3d-scene {
+  transition: none;
+}
+
+.coach3d-consist {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  width: 100%;
+  transform-style: preserve-3d;
+  animation: coach3dFloat 7s ease-in-out infinite;
+}
+
+@keyframes coach3dFloat {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes coach3dBlink {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.4;
+  }
+}
+
+/* Cars */
+.coach3d-car {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 30px;
+  max-width: 96px;
+  height: var(--car-h);
+  transform-style: preserve-3d;
+  cursor: pointer;
+  transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.coach3d-car.is-disabled {
+  cursor: wait;
+  opacity: 0.72;
+}
+
+.coach3d-face {
+  position: absolute;
+}
+
+.coach3d-front {
+  position: absolute;
+  inset: 0;
+  display: block;
+  padding: 0;
+  border-radius: 12px 12px 9px 9px;
+  border: 1px solid #93aac9;
+  background: linear-gradient(180deg, #ffffff 0%, #e9f1fd 48%, #cfe0f5 100%);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.9),
+    inset 0 -10px 18px rgba(38, 74, 120, 0.12);
+  transform: translateZ(calc(var(--car-d) / 2));
+  overflow: hidden;
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+  transition: border-color 200ms ease, box-shadow 200ms ease;
+}
+
+.coach3d-front:disabled {
+  cursor: wait;
+}
+
+.coach3d-top {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: var(--car-d);
+  border-radius: 8px;
+  border: 1px solid #93aac9;
+  background: linear-gradient(180deg, #ffffff, #c3d6ee);
+  /* Lift the face so its centre sits on the car's top edge, then lay it flat.
+     The rotation pivots on that edge, so the roof meets the front face. */
+  transform: translateY(calc(var(--car-d) * -0.5)) rotateX(90deg);
+}
+
+.coach3d-windows {
+  position: absolute;
+  left: 9%;
+  right: 9%;
+  top: 15%;
+  height: 30%;
+  border-radius: 4px;
+  background: repeating-linear-gradient(
+    90deg,
+    rgba(30, 63, 105, 0.92) 0 9%,
+    rgba(120, 160, 210, 0.35) 9% 12%,
+    transparent 12% 16%
+  );
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+.coach3d-stripe {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 55%;
+  height: 8px;
+  background: linear-gradient(90deg, var(--brand-blue), #7fb0ff);
+}
+
+.coach3d-label {
+  position: absolute;
+  left: 8%;
+  bottom: 11%;
+  font-size: clamp(10px, 1.5vw, 14px);
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: #132744;
+}
+
+.coach3d-free {
+  position: absolute;
+  right: 7%;
+  bottom: 11%;
+  font-size: clamp(8px, 1.05vw, 11px);
+  font-weight: 700;
+  color: #3c5a80;
+  white-space: nowrap;
+}
+
+.coach3d-bogie {
+  position: absolute;
+  left: 12%;
+  right: 12%;
+  bottom: -6px;
+  height: 8px;
+  border-radius: 6px;
+  background:
+    radial-gradient(circle at 12% 50%, #24354d 0 4px, transparent 4.5px),
+    radial-gradient(circle at 88% 50%, #24354d 0 4px, transparent 4.5px),
+    linear-gradient(180deg, #4a5f7d, #22324a);
+  transform: translateZ(calc(var(--car-d) / 2));
+  opacity: 0.9;
+}
+
+/* Locomotive */
+.coach3d-loco {
+  position: relative;
+  flex: 0 0 clamp(38px, 8vw, 74px);
+  height: var(--car-h);
+  transform-style: preserve-3d;
+}
+
+.coach3d-loco-front {
+  inset: 0;
+  border-radius: 12px 8px 8px 9px;
+  border: 1px solid #6e87a8;
+  background: linear-gradient(180deg, #eaf2ff 0%, #9db8db 45%, #33507a 100%);
+  transform: translateZ(calc(var(--car-d) / 2));
+  overflow: hidden;
+  clip-path: polygon(14% 0, 100% 0, 100% 100%, 14% 100%, 0 50%);
+}
+
+.coach3d-loco-top {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: var(--car-d);
+  border-radius: 8px;
+  border: 1px solid #6e87a8;
+  background: linear-gradient(180deg, #eef5ff, #a9c1df);
+  transform: translateY(calc(var(--car-d) * -0.5)) rotateX(90deg);
+}
+
+.coach3d-loco-window {
+  position: absolute;
+  left: 34%;
+  right: 14%;
+  top: 16%;
+  height: 26%;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #2a4b74, #4b79ad);
+}
+
+.coach3d-loco-light {
+  position: absolute;
+  left: 10%;
+  top: 52%;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #ffe9a8;
+  box-shadow: 0 0 10px 3px rgba(255, 220, 130, 0.7);
+}
+
+/* States */
+.coach3d-car.is-selected {
+  transform: translateY(-9px) translateZ(16px);
+}
+
+.coach3d-car.is-selected .coach3d-front {
+  border-color: var(--brand-amber);
+  box-shadow:
+    0 0 0 2px var(--brand-amber),
+    0 18px 34px -12px rgba(25, 85, 187, 0.55),
+    inset 0 2px 0 rgba(255, 255, 255, 0.9);
+}
+
+.coach3d-car.is-selected .coach3d-stripe {
+  background: linear-gradient(90deg, var(--brand-amber), #ffd166);
+}
+
+.coach3d-car.is-selected .coach3d-label {
+  color: var(--brand-blue);
+}
+
+@media (hover: hover) {
+  .coach3d-car:hover:not(.is-selected):not(.is-disabled) {
+    transform: translateY(-7px) translateZ(16px);
+  }
+}
+
+.coach3d-front:focus-visible {
+  outline: 3px solid var(--brand-blue);
+  outline-offset: 3px;
+}
+
+.coach3d-status {
+  margin: 10px 0 0;
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+.coach3d-status strong {
+  color: var(--text);
+}
+
+@media (max-width: 640px) {
+  .coach3d {
+    --car-h: 72px;
+    --car-d: 20px;
+  }
+
+  .coach3d-stage {
+    height: 190px;
+    perspective: 720px;
+  }
+
+  .coach3d-free {
+    display: none;
+  }
+
+  .coach3d-hint {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .coach3d-consist,
+  .coach3d-badge-dot {
+    animation: none;
+  }
+}
+
+/* ---------- Seat selection feedback ---------- */
+.seat-toast {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 8px 13px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--brand-blue) 32%, var(--border));
+  background: var(--brand-blue-soft);
+  color: var(--brand-blue-dark, var(--brand-blue));
+  font-size: 13px;
+  font-weight: 600;
+  box-shadow: 0 12px 26px -16px rgba(25, 85, 187, 0.7);
+  animation: seatToastIn 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.seat-toast.is-remove {
+  border-color: #e7c56a;
+  background: var(--amber-soft, #fff5da);
+  color: #6b4c05;
+}
+
+.seat-toast-icon {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: currentColor;
+  color: var(--panel, #fff);
+  font-size: 11px;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
+@keyframes seatToastIn {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .seat-toast {
+    animation: none;
   }
 }

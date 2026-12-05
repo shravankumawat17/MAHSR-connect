@@ -40,7 +40,7 @@ export default function Login({ navigate }: LoginProps) {
           <p>Use a demo profile to fill in your passenger name at checkout and keep your trip profile handy.</p>
         </header>
         <p className="status warn booking-login-notice"><strong>Demo sign-in.</strong> No real Google credentials are requested or sent.</p>
-        <img className="booking-login-art" src="/art/concourse.png" alt="" />
+        <img className="booking-login-art" src="/art/boisar-platform.jpg" alt="Boisar station platform" />
       </div>
 
       {user ? (

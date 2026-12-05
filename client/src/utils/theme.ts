@@ -20,7 +20,7 @@ export function themeModeLabel(mode: ThemeMode): string {
 
 export function nextThemeMode(mode: ThemeMode): ThemeMode {
   if (mode === 'light') return 'dark';
-  if (mode === 'dark') return 'system';
+  if (mode === 'dark') return 'light';
   return 'light';
 }
 
@@ -31,5 +31,5 @@ export function readStoredTheme(): ThemeMode {
   } catch {
     // ignore storage errors
   }
-  return 'system';
+  return 'light';
 }

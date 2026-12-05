@@ -10,7 +10,13 @@ export default function BrandStory() {
       aria-labelledby="home-story-title"
     >
       <div className="home-story-media">
-        <img src="/art/corridor.png" alt="A MAHSR corridor concourse at golden hour" width="1200" height="800" loading="lazy" />
+        <img
+          src="/art/sabarmati-station.jpg"
+          alt="Sabarmati railway station in Ahmedabad"
+          width="1400"
+          height="1050"
+          loading="lazy"
+        />
         <div className="home-story-stamp">
           <span>2027</span>
           <small>First departures</small>
