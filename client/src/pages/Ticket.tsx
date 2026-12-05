@@ -78,6 +78,9 @@ export default function Ticket({ id, navigate }: { id: string; navigate: (to: st
   const { setActiveTripId } = useApp();
   const [trip, setTrip] = useState<TripSnapshot | null>(null);
   const [qr, setQr] = useState<string | null>(null);
+  const [qrPayload, setQrPayload] = useState<string>('');
+  const [verifyState, setVerifyState] = useState<{ valid: boolean; verifiedAt?: number; error?: string } | null>(null);
+  const [verifying, setVerifying] = useState(false);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState('');
 
@@ -85,6 +88,7 @@ export default function Ticket({ id, navigate }: { id: string; navigate: (to: st
     let cancelled = false;
     setBusy(true);
     setError('');
+    setVerifyState(null);
     api
       .trip(id)
       .then(async (t) => {
@@ -92,8 +96,16 @@ export default function Ticket({ id, navigate }: { id: string; navigate: (to: st
         setTrip(t);
         setActiveTripId(t.tripId || t.bookingId || id);
         const ref = t.bookingId || id;
+        const payload =
+          t.qrData ||
+          JSON.stringify({
+            bookingId: ref,
+            hmac: t.hmacSignature || '',
+            iat: t.createdAt || Date.now(),
+          });
+        setQrPayload(payload);
         try {
-          const dataUrl = await QRCode.toDataURL(ref, {
+          const dataUrl = await QRCode.toDataURL(payload, {
             width: 300,
             margin: 2,
             color: { dark: '#132744', light: '#FFFFFF' },
@@ -285,6 +297,74 @@ export default function Ticket({ id, navigate }: { id: string; navigate: (to: st
               Booking reference
             </div>
             <div className="qr-ref">{trip.bookingId}</div>
+
+            <div style={{ marginTop: 12, display: 'flex', flexDirection: 'column', gap: 8, alignItems: 'center' }}>
+              <button
+                type="button"
+                className="btn-outline"
+                disabled={verifying}
+                onClick={async () => {
+                  setVerifying(true);
+                  try {
+                    let parsedHmac = trip.hmacSignature;
+                    try {
+                      const p = JSON.parse(qrPayload);
+                      if (p && p.hmac) parsedHmac = p.hmac;
+                    } catch {}
+                    const res = await api.verifyTicket(trip.bookingId, parsedHmac);
+                    setVerifyState(res);
+                  } catch (e: any) {
+                    setVerifyState({ valid: false, error: e?.message || 'Verification failed' });
+                  } finally {
+                    setVerifying(false);
+                  }
+                }}
+                style={{ width: '100%' }}
+              >
+                {verifying ? 'Verifying…' : 'Verify QR (HMAC-SHA256)'}
+              </button>
+
+              {verifyState && (
+                <div
+                  role="status"
+                  className={verifyState.valid ? 'status' : 'status error'}
+                  style={{
+                    width: '100%',
+                    marginTop: 0,
+                    background: verifyState.valid ? 'var(--teal-soft)' : undefined,
+                    color: verifyState.valid ? 'var(--teal-dark)' : undefined,
+                    fontWeight: 700,
+                  }}
+                >
+                  {verifyState.valid
+                    ? `✅ Valid signature · Verified at ${new Date(verifyState.verifiedAt || Date.now()).toLocaleTimeString()}`
+                    : `❌ Invalid signature${verifyState.error ? ` (${verifyState.error})` : ''}`}
+                </div>
+              )}
+            </div>
+
+            {qrPayload && (
+              <details style={{ marginTop: 12, textAlign: 'left' }}>
+                <summary style={{ cursor: 'pointer', fontSize: 12, fontWeight: 700, color: 'var(--text-muted)' }}>
+                  QR payload (HMAC-SHA256)
+                </summary>
+                <pre
+                  style={{
+                    marginTop: 6,
+                    padding: 8,
+                    borderRadius: 8,
+                    background: 'var(--bg)',
+                    border: '1px solid var(--border)',
+                    fontSize: 11,
+                    overflowX: 'auto',
+                    whiteSpace: 'pre-wrap',
+                    wordBreak: 'break-all',
+                  }}
+                >
+                  {qrPayload}
+                </pre>
+              </details>
+            )}
           </div>
 
           <div className="status warn" style={{ marginTop: 14, fontSize: 12.5 }}>

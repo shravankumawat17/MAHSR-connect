@@ -184,7 +184,7 @@ function createTables() {
     );
     CREATE TABLE IF NOT EXISTS bookings (
       id TEXT PRIMARY KEY, date TEXT, ownerSession TEXT, holdId TEXT, idempotencyKey TEXT,
-      passengers TEXT, status TEXT, createdAt INTEGER, updatedAt INTEGER
+      passengers TEXT, status TEXT, createdAt INTEGER, updatedAt INTEGER, hmac_signature TEXT
     );
     CREATE TABLE IF NOT EXISTS booking_legs (
       bookingId TEXT, legIndex INTEGER, serviceId TEXT, fromStation TEXT, toStation TEXT,
@@ -238,6 +238,11 @@ async function openDb() {
   }
   if (!legCols.includes('classId')) {
     db.exec("ALTER TABLE booking_legs ADD COLUMN classId TEXT DEFAULT 'CC'");
+  }
+
+  const bookingCols = dbAll('PRAGMA table_info(bookings)').map((c) => c.name);
+  if (!bookingCols.includes('hmac_signature')) {
+    db.exec('ALTER TABLE bookings ADD COLUMN hmac_signature TEXT');
   }
 
   seedIfEmpty();
@@ -1189,6 +1194,18 @@ function releaseHoldSeats(holdId) {
   saveDb();
 }
 
+function getQrSecret() {
+  return process.env.MAHSR_QR_SECRET || 'demo-secret-change-in-prod';
+}
+
+function computeBookingHmac(bookingId, date, passengersJson, legs) {
+  const legStr = (legs || [])
+    .map((l) => `${l.classId || resolveSeatClassId(l)}:${l.coach}/${l.seat}`)
+    .join(',');
+  const payload = `${bookingId}|${date}|${passengersJson}|${legStr}`;
+  return crypto.createHmac('sha256', getQrSecret()).update(payload).digest('hex');
+}
+
 // confirm booking
 app.post('/api/bookings', (req, res) => {
   try {
@@ -1250,12 +1267,14 @@ app.post('/api/bookings', (req, res) => {
 
         const initPlatform = provider.getInitialPlatform();
         let li = 0;
+        const insertedLegs = [];
         for (const s of seats) {
           const seatClassId = resolveSeatClassId(s);
           const cls = provider.getClass(seatClassId);
           if (!cls) throw new Error('invalid class: ' + seatClassId);
           const legFare = Math.round(segFare(s.serviceId, s.segmentIndex) * (cls.fareMultiplier || 1));
           const legZone = defaultZoneForService(s.serviceId, s.coach);
+          insertedLegs.push({ classId: cls.id, coach: s.coach, seat: s.seat });
           db.prepare(
             'INSERT INTO booking_legs (bookingId, legIndex, serviceId, fromStation, toStation, dep, arr, coach, seat, fare, platform, zone, classId) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)'
           ).run([
@@ -1274,6 +1293,9 @@ app.post('/api/bookings', (req, res) => {
             cls.id,
           ]);
         }
+
+        const hmac = computeBookingHmac(bookingId, holdDate, JSON.stringify(passengers), insertedLegs);
+        db.prepare('UPDATE bookings SET hmac_signature=? WHERE id=?').run([hmac, bookingId]);
 
         const first = seats[0] || {};
         const initZone = defaultZoneForService(first.serviceId, first.coach);
@@ -1466,12 +1488,20 @@ app.get('/api/trips/:id', (req, res) => {
       : [];
     const alerts = dbAll('SELECT * FROM alerts WHERE tripId=? ORDER BY id', [id]);
 
+    const qrData = JSON.stringify({
+      bookingId: b.id,
+      hmac: b.hmac_signature || '',
+      iat: b.createdAt || Date.now(),
+    });
+
     res.json({
       tripId: b.id,
       bookingId: b.id,
       status: b.status,
       passengers: JSON.parse(b.passengers || '[]'),
       createdAt: b.createdAt,
+      hmacSignature: b.hmac_signature || '',
+      qrData,
       revision,
       service: svc ? { id: svc.id, name: svc.name || svc.id, railType: svc.railType } : null,
       legs,
@@ -1490,6 +1520,21 @@ app.get('/api/trips/:id', (req, res) => {
     });
   } catch (err) {
     res.status(500).json({ error: err.message });
+  }
+});
+
+// verify ticket QR HMAC-SHA256
+app.get('/api/tickets/:id/verify', (req, res) => {
+  try {
+    const booking = dbGet('SELECT * FROM bookings WHERE id=?', [req.params.id]);
+    if (!booking) return res.status(404).json({ valid: false, error: 'Not found' });
+    const legs = dbAll('SELECT classId, coach, seat FROM booking_legs WHERE bookingId=? ORDER BY legIndex', [booking.id]);
+    const expected = computeBookingHmac(booking.id, booking.date, booking.passengers, legs);
+    const supplied = req.query.hmac != null ? String(req.query.hmac) : booking.hmac_signature;
+    const valid = Boolean(booking.hmac_signature) && supplied === expected && booking.hmac_signature === expected;
+    res.json({ valid, bookingId: booking.id, verifiedAt: Date.now() });
+  } catch (err) {
+    res.status(500).json({ valid: false, error: err.message });
   }
 });
 

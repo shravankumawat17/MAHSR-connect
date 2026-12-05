@@ -333,6 +333,15 @@ export interface TripSnapshot {
   connectionUnavailable?: boolean;
   date: string;
   clock?: string;
+  qrData?: string;
+  hmacSignature?: string;
+}
+
+export interface VerifyTicketResponse {
+  valid: boolean;
+  bookingId?: string;
+  verifiedAt?: number;
+  error?: string;
 }
 
 export interface DemoEventRequest {

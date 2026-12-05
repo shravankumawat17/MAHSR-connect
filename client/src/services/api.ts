@@ -14,6 +14,7 @@ import type {
   StationInfo,
   TripEventsResponse,
   TripSnapshot,
+  VerifyTicketResponse,
 } from '../types/api';
 
 export class ApiError extends Error {
@@ -73,6 +74,10 @@ export const api = {
   book: (body: BookingRequest) =>
     requestJson<BookingResponse>('/api/bookings', { method: 'POST', body: JSON.stringify(body) }),
   trip: (id: string) => requestJson<TripSnapshot>(`/api/trips/${encodeURIComponent(id)}`),
+  verifyTicket: (id: string, hmac?: string) =>
+    requestJson<VerifyTicketResponse>(
+      `/api/tickets/${encodeURIComponent(id)}/verify${hmac ? `?hmac=${encodeURIComponent(hmac)}` : ''}`
+    ),
   events: (id: string, after?: string) =>
     requestJson<TripEventsResponse>(
       `/api/trips/${encodeURIComponent(id)}/events${after ? '?after=' + encodeURIComponent(after) : ''}`
