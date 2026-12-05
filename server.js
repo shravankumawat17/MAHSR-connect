@@ -52,7 +52,11 @@ function initSqlJs() {
 const APP_ROOT = __dirname;
 const DATA_DIR = path.join(APP_ROOT, 'data');
 // Tests must never touch the demo app DB: MAHSR_DB_PATH overrides the store location.
-const DB_PATH = process.env.MAHSR_DB_PATH || path.join(DATA_DIR, 'mahsr.sqlite');
+// On Vercel the deployment filesystem is read-only except /tmp, so keep the
+// ephemeral SQLite store there. Locally and on Render the project data dir is used.
+const DB_PATH =
+  process.env.MAHSR_DB_PATH ||
+  (process.env.VERCEL ? '/tmp/mahsr.sqlite' : path.join(DATA_DIR, 'mahsr.sqlite'));
 const DEMO_DATE = provider.getDefaultDate(); // '2027-01-29' Asia/Kolkata
 const IST_OFFSET_MIN = 5 * 60 + 30; // UTC+5:30
 
@@ -2145,10 +2149,15 @@ app.get('/*', (req, res) => {
 });
 
 const PORT = process.env.PORT || 3000;
-openDb().then(() => {
-  app.listen(PORT, () => {
-    console.log(`MAHSR Connect server listening on http://localhost:${PORT}`);
+const ready = openDb();
+// Vercel invokes the exported app through api/[...path].js; it must not bind a port.
+// Locally and on Render (and in tests, which require this file) keep the listener.
+if (!process.env.VERCEL) {
+  ready.then(() => {
+    app.listen(PORT, () => {
+      console.log(`MAHSR Connect server listening on http://localhost:${PORT}`);
+    });
   });
-});
+}
 
-module.exports = { app, hhmmToMinutes, hhmmToEpoch, searchJourneys };
+module.exports = { app, ready, hhmmToMinutes, hhmmToEpoch, searchJourneys };
