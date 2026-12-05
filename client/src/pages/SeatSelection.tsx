@@ -1,6 +1,6 @@
 import "./booking.css";
 import { useState, useEffect, useMemo, useRef } from 'react';
-import CoachTrain3D from '../components/CoachTrain3D';
+import CoachPicker from '../components/CoachPicker';
 import { useApp } from '../context/AppContext';
 import { api } from '../services/api';
 import type { CoachAvailability, SeatInfo, SeatsResponse } from '../types/api';
@@ -335,10 +335,9 @@ export default function SeatSelection({ navigate }: { navigate: (to: string) => 
     currentSeatsData?.fareMultiplier ?? currentClassObj?.fareMultiplier ?? 1;
   const currentSelected = selectedByLeg[activeLegIdx] || [];
   const availability = currentSeatsData?.availability || [];
-  const activeCoach =
-    activeCoachByLeg[activeLegIdx] || availability[0]?.coach || 'C2';
   const coachObj =
-    availability.find((c) => c.coach === activeCoach) || availability[0];
+    availability.find((c) => c.coach === activeCoachByLeg[activeLegIdx]) || availability[0];
+  const activeCoach = coachObj?.coach || '';
 
   const setCoachForLeg = (coach: string) => {
     setActiveCoachByLeg((prev) => ({ ...prev, [activeLegIdx]: coach }));
@@ -549,7 +548,7 @@ export default function SeatSelection({ navigate }: { navigate: (to: string) => 
               <span>{availability.length} coaches · {currentClassId}</span>
             </div>
             {availability.length > 0 ? (
-              <CoachTrain3D
+              <CoachPicker
                 coaches={availability}
                 activeCoach={activeCoach}
                 selectedSeats={currentSelected}
